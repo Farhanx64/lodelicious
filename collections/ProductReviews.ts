@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from "payload";
 
-import { isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { REVIEW_LIMITS, REVIEW_STATUSES } from "../src/lib/reviews/product-reviews";
 
@@ -29,7 +29,7 @@ export const ProductReviews: CollectionConfig = {
   },
   defaultSort: "-createdAt",
   // Staff only over the API: the product page reads approved reviews itself, and the review form saves through the server (rate limited).
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  access: { read: isStaff, create: allow("reviews"), update: allow("reviews"), delete: allow("reviews") },
   hooks: {
     beforeChange: [stampApproval],
     afterChange: [auditCollection(["status", "rating", "product"])],

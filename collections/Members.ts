@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, FieldAccess } from "payload";
 
-import { isCommerceManager, isOwner, isStaff, nobody } from "../src/access/roles";
+import { isOwner, isStaff, nobody, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { normaliseEmail } from "../src/lib/rewards/credentials";
 import { balanceOf } from "../src/lib/rewards/ledger";
@@ -40,7 +40,7 @@ export const Members: CollectionConfig = {
     description: "Rewards members. Points change only through Points adjustments and checkout, so every change has a record.",
   },
   defaultSort: "-createdAt",
-  access: { read: isStaff, create: nobody, update: isCommerceManager, delete: isOwner },
+  access: { read: isStaff, create: nobody, update: allow("rewards"), delete: isOwner },
   hooks: {
     beforeChange: [pinBalance],
     afterChange: [auditCollection(["name", "email", "phone", "status"])],

@@ -1,6 +1,6 @@
 import { APIError, type Field, type GlobalBeforeChangeHook, type GlobalConfig, type Tab } from "payload";
 
-import { hasRole, isCommerceManager, isStaff } from "../src/access/roles";
+import { hasRole, isStaff, allow } from "../src/access/roles";
 import { auditGlobal } from "../src/hooks/audit";
 import { POLICIES, type PolicyDefinition } from "../src/lib/policies";
 
@@ -99,7 +99,7 @@ export const Policies: GlobalConfig = {
   slug: "policies",
   label: "Policies",
   admin: { group: "Website", description: "The customer policy pages, one per tab. The owner or a manager writes the text; only the owner approves it, and only approved text appears on the live site." },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("website") },
   hooks: {
     beforeChange: [guardApproval],
     afterChange: [auditGlobal(POLICIES.map((p) => p.field))],

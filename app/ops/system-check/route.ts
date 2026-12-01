@@ -2,7 +2,7 @@ import config from "@payload-config";
 import { headers } from "next/headers";
 import { getPayload } from "payload";
 
-import { canManageCommerce } from "@/src/access/roles";
+import { can } from "@/src/access/roles";
 import { cloverConfigured } from "@/src/lib/clover/get-adapter";
 import { cloverHealthChecks, getCloverSyncHealth } from "@/src/lib/clover/health";
 import { paymentsCheck } from "@/src/lib/payments";
@@ -28,7 +28,7 @@ async function runtimeChecks(): Promise<CheckResult[]> {
 export async function GET() {
   const payload = await getPayload({ config });
   const { user } = await payload.auth({ headers: await headers() });
-  if (!canManageCommerce(user)) {
+  if (!can(user, "system")) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
   const results = await runtimeChecks();

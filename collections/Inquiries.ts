@@ -1,6 +1,6 @@
 import type { CollectionConfig, Field } from "payload";
 
-import { isOwner, isStaff, nobody } from "../src/access/roles";
+import { isOwner, isStaff, nobody, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { INQUIRY_STATUSES, INQUIRY_TOPICS, MAX_LOCATION_LENGTH, MAX_MESSAGE_LENGTH, STATUS_LABELS, TOPIC_LABELS } from "../src/lib/inquiries/shared";
@@ -51,7 +51,7 @@ export const Inquiries: CollectionConfig = {
   },
   defaultSort: "-createdAt",
   // Only the server creates inquiries (overrideAccess); nobody can post one straight to the API.
-  access: { read: isStaff, create: nobody, update: isStaff, delete: isOwner },
+  access: { read: isStaff, create: nobody, update: allow("inquiries"), delete: isOwner },
   // The audit log records who moved an inquiry along, never the customer's own words or contact details.
   hooks: { afterChange: [auditCollection(["status", "staffNotes"]), sendRecordEmails("inquiries")], afterDelete: [auditDelete(["number", "status"])] },
   fields: [

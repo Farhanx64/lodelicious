@@ -11,7 +11,7 @@
  */
 import type { Endpoint, Payload, PayloadRequest } from "payload";
 
-import { hasRole, ROLES } from "../../access/roles";
+import { can } from "../../access/roles";
 import { buyLabel, carrierOf, getRates, parseLocality, shippoSettingFrom, validParcel, type Address, type ShippoConfig } from "./shippo";
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -39,7 +39,7 @@ async function body(req: PayloadRequest): Promise<Record<string, unknown>> {
 }
 
 async function load(req: PayloadRequest, deps: LabelDeps): Promise<{ ok: true; order: OrderDoc; config: ShippoConfig } | { ok: false; res: Response }> {
-  if (!hasRole(req.user as never, ...ROLES)) return { ok: false, res: json(403, { error: "Staff only." }) };
+  if (!can(req.user as never, "labels")) return { ok: false, res: json(403, { error: "You don't have permission to buy shipping labels." }) };
   const setting = shippoSettingFrom(deps.env ?? process.env);
   if (setting.kind === "off") return { ok: false, res: json(503, { error: "Shipping labels aren't set up: add the Shippo API key (SHIPPO_API_TOKEN)." }) };
   if (setting.kind === "misconfigured") return { ok: false, res: json(503, { error: setting.reason }) };

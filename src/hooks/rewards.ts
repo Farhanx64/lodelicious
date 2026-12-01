@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type GlobalBeforeChangeHook } from "payload";
 
-import { hasRole, type Role } from "../access/roles";
+import { hasRole, type Role, can } from "../access/roles";
 import { configProblem } from "../lib/rewards/program";
 import { entryKey, NotEnoughPoints, postEntry } from "../lib/rewards/ledger";
 import { settleRecordRewards } from "../lib/rewards/settle";
@@ -21,7 +21,7 @@ type MaybeUser = { id?: number | string; roles?: Role[] | null } | null | undefi
 export const applyPointsAdjustment: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
   if (operation !== "create") return data;
   const user = req.user as MaybeUser;
-  if (!hasRole(user, "owner", "manager")) fail("Only the owner or a manager can change points.", 403);
+  if (!can(user, "rewards")) fail("You don't have permission to change points. The owner can turn it on in Staff accounts.", 403);
   const memberId = Number(typeof data.member === "object" && data.member ? (data.member as { id: unknown }).id : data.member);
   if (!Number.isSafeInteger(memberId)) fail("Choose the member.");
   const points = data.points;

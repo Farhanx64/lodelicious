@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isOwner, isStaff, nobody } from "../src/access/roles";
+import { isOwner, isStaff, nobody, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { advanceWhenPaid } from "../src/hooks/payment-status";
@@ -46,7 +46,7 @@ export const Orders: CollectionConfig = {
   },
   defaultSort: "-createdAt",
   endpoints: labelEndpoints,
-  access: { read: isStaff, create: nobody, update: isStaff, delete: isOwner },
+  access: { read: isStaff, create: nobody, update: allow("orders"), delete: isOwner },
   hooks: {
     beforeChange: [guardStockStatus, advanceWhenPaid("orders")],
     afterChange: [auditCollection(["paymentStatus", "fulfillmentStatus", "stockStatus", "staffNotes"]), releaseHoldOnCancel("fulfillmentStatus"), settleRewardsAfterChange("orders"), sendRecordEmails("orders"), printPaidToClover("orders")],

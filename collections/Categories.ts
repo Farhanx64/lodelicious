@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { slugField } from "../src/fields/slug";
 
@@ -18,9 +18,9 @@ export const Categories: CollectionConfig = {
   access: {
     // Staff only (A04, D42): categories not shown in the shop (and their descriptions) are not public. Storefront reads state their own `where`.
     read: isStaff,
-    create: isCommerceManager,
-    update: isCommerceManager,
-    delete: isCommerceManager,
+    create: allow("catalog"),
+    update: allow("catalog"),
+    delete: allow("catalog"),
   },
   hooks: {
     afterChange: [auditCollection(["name", "slug", "showInShop"])],

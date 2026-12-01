@@ -1,6 +1,6 @@
 import type { GlobalConfig } from "payload";
 
-import { anyone, isCommerceManager } from "../src/access/roles";
+import { anyone, allow } from "../src/access/roles";
 import { FAVORITES_LAYOUTS } from "../src/lib/home";
 import { auditGlobal } from "../src/hooks/audit";
 
@@ -12,7 +12,7 @@ export const HomePage: GlobalConfig = {
   slug: "home-page",
   label: "Home page",
   admin: { group: "Website", description: "Photos and the Shop Favorites layout on the home page." },
-  access: { read: anyone, update: isCommerceManager },
+  access: { read: anyone, update: allow("website") },
   hooks: { afterChange: [auditGlobal(["heroImage", "stripImages", "favoritesLayout"])] },
   fields: [
     {

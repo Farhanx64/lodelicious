@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isCommerceManager, nobody } from "../src/access/roles";
+import { nobody, allow } from "../src/access/roles";
 
 /**
  * Append-only record of commercial and settings changes (PRD OPS 03). Written only by hooks via
@@ -16,7 +16,7 @@ export const AuditLog: CollectionConfig = {
     description: "Who changed what, and when: prices, stock, orders, settings and staff accounts. Read-only.",
   },
   access: {
-    read: isCommerceManager,
+    read: allow("system"),
     create: nobody,
     update: nobody,
     delete: nobody,

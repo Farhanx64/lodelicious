@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { withCents } from "../src/fields/money";
 import { percentToBasisPoints, SHIP_TAX_HELP } from "../src/lib/checkout/ship-tax";
 import { US_STATES } from "../src/lib/shipping/rates";
@@ -36,7 +36,7 @@ export const CheckoutSettings: GlobalConfig = {
   slug: "checkout-settings",
   label: "Checkout & reservations",
   admin: { group: "Settings", description: "Default tax classes and tax by ship-to state, pickup times and closed dates, and the deposit for basket reservations." },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("settings") },
   hooks: {
     afterChange: [
       auditGlobal([

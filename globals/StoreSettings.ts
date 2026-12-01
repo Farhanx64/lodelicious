@@ -1,6 +1,6 @@
 import type { GlobalConfig } from "payload";
 
-import { anyone, isCommerceManager, isStaff } from "../src/access/roles";
+import { anyone, isStaff, allow } from "../src/access/roles";
 import { BRAND_COLOR_DEFAULT, BUTTON_COLOR_DEFAULT, validateBrandColor, validateButtonColor } from "../src/lib/brand-color";
 import { auditGlobal } from "../src/hooks/audit";
 import { DEFAULT_ORDER_ALERT_EMAIL } from "../src/lib/email/config";
@@ -19,7 +19,7 @@ export const StoreSettings: GlobalConfig = {
   },
   access: {
     read: anyone,
-    update: isCommerceManager,
+    update: allow("website"),
   },
   hooks: {
     afterChange: [auditGlobal(["name", "tagline", "brandColor", "buttonColor", "promoEnabled", "promoSlides", "promoSeconds", "street", "locality", "phone", "email", "notificationEmail", "timezone", "hours", "closedDays", "allergyNotice", "doordashUrl", "googleRating", "googleReviewCount", "googleReviewUrl", "storyHeading", "story"])],

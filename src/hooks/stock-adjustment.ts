@@ -4,7 +4,7 @@ import { APIError, type CollectionBeforeChangeHook, type Payload } from "payload
 
 import type { Order, Product, Reservation } from "@/payload-types";
 
-import { canManageCommerce } from "../access/roles";
+import { can } from "../access/roles";
 import { GuardFailed } from "../lib/inventory/db";
 import { applyMovements, movementKey, recordedQuantities, type MovementInput } from "../lib/inventory/ledger";
 import { parsePlan, recordKeyOf } from "../lib/inventory/records";
@@ -52,7 +52,7 @@ export const applyAdjustment: CollectionBeforeChangeHook = async ({ data, operat
   if (!user) fail("Sign in to record stock changes.", 401);
   const payload = req.payload;
   const userId = typeof user!.id === "number" ? user!.id : Number(user!.id);
-  const canManage = canManageCommerce(user as { roles?: ("owner" | "manager" | "fulfillment")[] | null });
+  const canManage = can(user as Parameters<typeof can>[0], "stock");
   const note = String(data.note ?? "").trim();
   if (!note) fail("Please say why, so the record is useful later.");
   const requestId = crypto.randomUUID();
@@ -60,7 +60,7 @@ export const applyAdjustment: CollectionBeforeChangeHook = async ({ data, operat
   const kind = data.kind as "count" | "adjust" | "cancel_restock";
 
   if (kind === "count" || kind === "adjust") {
-    if (!canManage) fail("Only the owner or a manager can record counts and adjustments.", 403);
+    if (!canManage) fail("You don't have permission to count or adjust stock. The owner can turn it on in Staff accounts.", 403);
     const productId = idOf(data.product);
     if (!productId) fail("Choose the product.");
     const product = await loadProduct(payload, productId!);

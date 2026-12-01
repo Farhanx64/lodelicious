@@ -1,6 +1,6 @@
 import type { Field, FieldAccess } from "payload";
 
-import { commerceField } from "../src/access/roles";
+import { allowField } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 
 /** Snapshot fields: written once by checkout, never editable afterwards (PRD OPS 02). */
@@ -143,7 +143,7 @@ export const paymentReference: Field = {
 };
 
 /** Payment state may be changed only by Lody and Faisal (PRD OPS 01: refunds). */
-export const paymentStatusAccess = { update: commerceField };
+export const paymentStatusAccess = { update: allowField("payments") };
 
 /**
  * Where the record stands with the shelf (D40). Written by checkout, never by customers. A
@@ -156,7 +156,7 @@ export const stockStatusField: Field = {
   type: "select",
   defaultValue: "none",
   index: true,
-  access: { update: commerceField },
+  access: { update: allowField("payments") },
   options: [
     { label: "Not tracked (placed before stock tracking)", value: "none" },
     { label: "Held while paying", value: "held" },

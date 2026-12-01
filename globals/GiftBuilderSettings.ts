@@ -1,6 +1,6 @@
 import { APIError, type Field, type GlobalBeforeChangeHook, type GlobalConfig } from "payload";
 
-import { anyone, isCommerceManager } from "../src/access/roles";
+import { anyone, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { DEFAULT_GIFT_SETTINGS, GiftSettingsError, parseSettings } from "../src/lib/gifts/defaults";
 import { GIFT_TYPES, SIZE_CODES, SPECIAL_CODES } from "../src/lib/gifts/types";
@@ -67,7 +67,7 @@ export const GiftBuilderSettings: GlobalConfig = {
   },
   access: {
     read: anyone,
-    update: isCommerceManager,
+    update: allow("settings"),
   },
   hooks: {
     beforeChange: [validateRules],

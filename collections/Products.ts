@@ -1,6 +1,6 @@
 import type { CollectionConfig, Field } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { checkComponents, noteExplicitStock, pinLiveStock, showLiveStock } from "../src/hooks/product-stock";
@@ -71,9 +71,9 @@ export const Products: CollectionConfig = {
     // rule: every server read states its own `where` (published, not hidden) and passes
     // overrideAccess: true. Do not add a public read back without field-level care.
     read: isStaff,
-    create: isCommerceManager,
-    update: isCommerceManager,
-    delete: isCommerceManager,
+    create: allow("catalog"),
+    update: allow("catalog"),
+    delete: allow("catalog"),
   },
   hooks: {
     beforeOperation: [noteExplicitStock],

@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from "payload";
 
-import { anyone, isCommerceManager } from "../src/access/roles";
+import { anyone, allow } from "../src/access/roles";
 import { centsComponents, withCents } from "../src/fields/money";
 import { auditGlobal } from "../src/hooks/audit";
 import { DEFAULT_FOUNTAIN_TERMS, MAX_GUESTS } from "../src/lib/inquiries/estimate";
@@ -50,7 +50,7 @@ export const EventSettings: GlobalConfig = {
   slug: "event-settings",
   label: "Events (chocolate fountain)",
   admin: { group: "Settings", description: "Chocolate fountain prices and terms for the Events page. Rentals are inquiry-only: nothing is booked or charged online." },
-  access: { read: anyone, update: isCommerceManager },
+  access: { read: anyone, update: allow("settings") },
   hooks: {
     afterChange: [
       auditGlobal([
