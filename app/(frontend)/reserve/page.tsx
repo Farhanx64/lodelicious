@@ -133,7 +133,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
       </OrderSummarySection>
       {(draft.message || draft.requests) && (
         <div className={`${card} mt-4 p-4 text-sm`}>
-          {draft.message && <p>Gift message: &ldquo;{draft.message}&rdquo;</p>}
+          {draft.message && <p className="whitespace-pre-line">Gift card:{"\n"}{draft.message}</p>}
           {draft.requests && <p className={draft.message ? "mt-2" : undefined}>Requests: {draft.requests} (we&rsquo;ll confirm these with you)</p>}
         </div>
       )}

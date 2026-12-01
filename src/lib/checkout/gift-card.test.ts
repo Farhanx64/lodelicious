@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { customerOrderConfirmation, staffNewOrder } from "../email/templates";
-import { giftCardLine, giftCardText, parseGiftCard } from "./gift-card";
+import { GIFT_TEXT_MAX, giftCardLine, giftCardText, parseGiftCard } from "./gift-card";
 
 describe("gift card (D73)", () => {
   it("is optional: all fields empty means no card", () => {
@@ -35,5 +35,17 @@ describe("gift card (D73)", () => {
     expect(customer.text).toContain("Your gift card");
     expect(customer.html).toContain("&lt;b&gt;Mom&lt;/b&gt;");
     expect(staffNewOrder(order as never).text).toContain("write this on the card");
+  });
+});
+
+describe("Build a Basket gift card text (D73)", () => {
+  it("joins To, From and the message into the basket's one message field", () => {
+    const parsed = parseGiftCard({ giftTo: "Mom", giftFrom: "Sam", giftMessage: "Love you" });
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(giftCardText(parsed.card)).toBe("To: Mom\nFrom: Sam\n\nLove you");
+    expect(giftCardText(parsed.card).length).toBeLessThanOrEqual(GIFT_TEXT_MAX);
+    const longest = parseGiftCard({ giftTo: "t".repeat(40), giftFrom: "f".repeat(40), giftMessage: "m".repeat(250) });
+    if (!longest.ok) throw new Error(longest.error);
+    expect(giftCardText(longest.card).length).toBeLessThanOrEqual(GIFT_TEXT_MAX);
   });
 });

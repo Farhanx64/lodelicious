@@ -63,7 +63,7 @@ export default async function ReservationPage({ params, searchParams }: { params
             </li>
           ))}
         </ul>
-        {basket.message && <p className="text-sm">Gift message: &ldquo;{basket.message}&rdquo;</p>}
+        {basket.message && <p className="text-sm whitespace-pre-line">Gift card:{"\n"}{basket.message}</p>}
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3">
           {shipTo && (
             <>

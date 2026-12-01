@@ -1,3 +1,4 @@
+import { GIFT_TEXT_MAX } from "./gift-card";
 import "server-only";
 
 import crypto from "node:crypto";
@@ -61,7 +62,7 @@ export async function readBasketDraft(): Promise<BasketDraft | null> {
     const data = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     const request = parseCustomRequest(data.request);
     if (!request || typeof data.exp !== "number" || data.exp < Date.now()) return null;
-    return { request, message: String(data.message ?? "").slice(0, 300), requests: String(data.requests ?? "").slice(0, 500) };
+    return { request, message: String(data.message ?? "").slice(0, GIFT_TEXT_MAX), requests: String(data.requests ?? "").slice(0, 500) };
   } catch {
     return null;
   }
