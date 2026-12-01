@@ -15,7 +15,7 @@ export function GiftCardFields({ id }: { id: string }) {
   const filled = Boolean(values.giftTo || values.giftFrom || values.giftMessage);
   return (
     <details className="mb-6 rounded-2xl border border-gold bg-ivory p-4" open={filled || undefined}>
-      <summary className="cursor-pointer font-semibold">Add a gift card (free)</summary>
+      <summary className="cursor-pointer font-semibold">Add a gift card</summary>
       <p className="mt-2 mb-3 text-sm text-ink-soft">We&rsquo;ll hand-write your message on a card and tuck it in with your gift.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
