@@ -4,12 +4,25 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getPayload } from "payload";
 
-import { Dashboard3D } from "@/components/dashboard/Dashboard3D";
 import { can } from "@/src/access/roles";
 import { dashboardStats } from "@/src/lib/dashboard/stats";
 import { formatCents } from "@/src/lib/money";
 
-/** Staff dashboard (3D). Signed-in admin users only; everyone else goes to the admin login. */
+/** A Payload admin list, filtered: `list("orders", { "where[paymentStatus][equals]": "paid" })`. */
+function list(collection: string, filters: Record<string, string> = {}): string {
+  const q = new URLSearchParams(filters).toString();
+  return `/admin/collections/${collection}${q ? `?${q}` : ""}`;
+}
+
+const PAID = { "where[paymentStatus][equals]": "paid" };
+const TO_PACK = { "where[fulfillmentStatus][in][0]": "staff_review", "where[fulfillmentStatus][in][1]": "preparing" };
+
+const card = "block rounded-2xl border border-line bg-paper p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-gold hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2";
+
+/**
+ * Staff dashboard (owner, 2026-12-01: simple cards, every card opens its list; plain bar charts
+ * instead of the 3D scene). Signed-in admin users only; everyone else goes to the admin login.
+ */
 export default async function DashboardPage() {
   const payload = await getPayload({ config });
   const { user } = await payload.auth({ headers: await headers() });
@@ -19,11 +32,17 @@ export default async function DashboardPage() {
   // Money is shown only with the "See sales figures" permission (D72); counts are for everyone.
   const sales = can(user as Parameters<typeof can>[0], "sales");
   const tiles = [
-    ...(sales ? [{ label: "Sales, last 30 days", value: formatCents(stats.revenue30Cents) }] : []),
-    { label: "Paid orders", value: String(stats.orders30) },
-    ...(sales ? [{ label: "Average order", value: formatCents(stats.averageCents) }] : []),
-    { label: "To pack", value: String(stats.toPack) },
+    ...(sales ? [{ label: "Sales, last 30 days", value: formatCents(stats.revenue30Cents), href: list("orders", PAID) }] : []),
+    { label: "Paid orders", value: String(stats.orders30), href: list("orders", PAID) },
+    ...(sales ? [{ label: "Average order", value: formatCents(stats.averageCents), href: list("orders", PAID) }] : []),
+    { label: "To pack", value: String(stats.toPack), href: list("orders", TO_PACK) },
   ];
+
+  // Daily chart: money with the sales permission, otherwise the number of orders.
+  const daily = stats.days.map((d) => ({ label: d.label, value: sales ? d.revenueCents : d.orders, text: sales ? formatCents(d.revenueCents) : `${d.orders} order${d.orders === 1 ? "" : "s"}` }));
+  const dailyMax = Math.max(1, ...daily.map((d) => d.value));
+  const statusMax = Math.max(1, ...stats.statuses.map((s) => s.count));
+  const productMax = Math.max(1, ...stats.topProducts.map((p) => p.quantity));
 
   return (
     <main className="mx-auto w-[min(100%-2rem,80rem)] py-8">
@@ -56,48 +75,95 @@ export default async function DashboardPage() {
         </nav>
       </header>
 
-      <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Last 30 days">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-2xl border border-line bg-paper p-4 shadow-sm">
+          <Link key={t.label} href={t.href} className={`${card} p-4`}>
             <p className="text-sm text-ink-soft">{t.label}</p>
             <p className="font-display text-3xl font-semibold">{t.value}</p>
-          </div>
+            <p className="mt-1 text-xs text-gold-text">View →</p>
+          </Link>
         ))}
       </section>
 
-      {sales && <Dashboard3D stats={stats} />}
+      <Link href={list("orders", PAID)} className={`${card} mb-6`}>
+        <div className="mb-4">
+          <h2 className="font-display text-2xl">{sales ? "Sales by day" : "Orders by day"}</h2>
+          <p className="text-sm text-ink-soft">Last 30 days · best day {daily.reduce((a, b) => (b.value > a.value ? b : a), daily[0])?.text}</p>
+        </div>
+        {/* One rose bar per day, rounded at the top, on a baseline; hover shows the day and figure. */}
+        <div className="flex h-40 items-end gap-[2px] border-b border-line" aria-hidden="true">
+          {daily.map((d) => (
+            <div
+              key={d.label}
+              title={`${d.label}: ${d.text}`}
+              className="min-w-0 flex-1 rounded-t bg-coastal-deep transition-opacity hover:opacity-70"
+              style={{ height: `${d.value ? Math.max(4, (d.value / dailyMax) * 100) : 0}%` }}
+            />
+          ))}
+        </div>
+        <div className="mt-2 flex justify-between text-xs text-ink-soft" aria-hidden="true">
+          <span>{daily[0]?.label}</span>
+          <span>{daily[daily.length - 1]?.label}</span>
+        </div>
+        <table className="sr-only">
+          <caption>{sales ? "Sales by day, last 30 days" : "Paid orders by day, last 30 days"}</caption>
+          <tbody>
+            {daily.map((d) => (
+              <tr key={d.label}>
+                <th scope="row">{d.label}</th>
+                <td>{d.text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Link>
 
-      <section className="mt-6 grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-paper p-5">
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border border-line bg-paper p-5 shadow-sm">
+          <h2 className="mb-3 font-display text-2xl">Orders by status</h2>
+          <ul className="space-y-1">
+            {stats.statuses.map((s) => (
+              <li key={s.key}>
+                <Link href={list("orders", { "where[fulfillmentStatus][equals]": s.key })} className="block rounded-xl px-2 py-2 hover:bg-ivory">
+                  <span className="flex justify-between gap-3 text-sm">
+                    <span>{s.label}</span>
+                    <span className="font-semibold">{s.count}</span>
+                  </span>
+                  <span className="mt-1 block h-2 rounded-full bg-linen" aria-hidden="true">
+                    <span className="block h-2 rounded-full bg-coastal-deep" style={{ width: `${(s.count / statusMax) * 100}%` }} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-paper p-5 shadow-sm">
           <h2 className="mb-3 font-display text-2xl">Best sellers</h2>
           {stats.topProducts.length === 0 ? (
             <p className="text-ink-soft">No paid orders in the last 30 days.</p>
           ) : (
-            <ol className="space-y-2">
+            <ol className="space-y-1">
               {stats.topProducts.map((p, i) => (
-                <li key={p.name} className="flex justify-between gap-3 border-b border-line pb-2 last:border-0">
-                  <span>
-                    <span className="mr-2 text-gold-text">{i + 1}.</span>
-                    {p.name}
-                  </span>
-                  <span className="text-ink-soft">
-                    {p.quantity} sold{sales ? ` · ${formatCents(p.revenueCents)}` : ""}
-                  </span>
+                <li key={p.name}>
+                  <Link href={list("products", { search: p.name })} className="block rounded-xl px-2 py-2 hover:bg-ivory">
+                    <span className="flex justify-between gap-3 text-sm">
+                      <span className="min-w-0 truncate">
+                        <span className="mr-2 text-gold-text">{i + 1}.</span>
+                        {p.name}
+                      </span>
+                      <span className="shrink-0 text-ink-soft">
+                        {p.quantity} sold{sales ? ` · ${formatCents(p.revenueCents)}` : ""}
+                      </span>
+                    </span>
+                    <span className="mt-1 block h-2 rounded-full bg-linen" aria-hidden="true">
+                      <span className="block h-2 rounded-full bg-gold" style={{ width: `${(p.quantity / productMax) * 100}%` }} />
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ol>
           )}
-        </div>
-        <div className="rounded-2xl border border-line bg-paper p-5">
-          <h2 className="mb-3 font-display text-2xl">Orders by status</h2>
-          <ul className="space-y-2">
-            {stats.statuses.map((s) => (
-              <li key={s.key} className="flex justify-between border-b border-line pb-2 last:border-0">
-                <span>{s.label}</span>
-                <span className="font-semibold">{s.count}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
     </main>
