@@ -1,7 +1,43 @@
 "use client";
 
+import { GIFT_CARD_LIMITS } from "@/src/lib/checkout/gift-card";
+
 import { useFormValues } from "./ActionForm";
 import { label, roundField } from "./styles";
+
+/**
+ * The optional gift card on checkout (D73): To, From and a message written on the card that goes
+ * with the order. Folded away until the customer opens it; open again after an error if anything
+ * was filled in.
+ */
+export function GiftCardFields({ id }: { id: string }) {
+  const values = useFormValues();
+  const filled = Boolean(values.giftTo || values.giftFrom || values.giftMessage);
+  return (
+    <details className="mb-6 rounded-2xl border border-gold bg-ivory p-4" open={filled || undefined}>
+      <summary className="cursor-pointer font-semibold">Add a gift card (free)</summary>
+      <p className="mt-2 mb-3 text-sm text-ink-soft">We&rsquo;ll hand-write your message on a card and tuck it in with your gift.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-to`} className={label}>
+            To
+          </label>
+          <input id={`${id}-to`} name="giftTo" maxLength={GIFT_CARD_LIMITS.to} defaultValue={values.giftTo} autoComplete="off" className={roundField} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-from`} className={label}>
+            From
+          </label>
+          <input id={`${id}-from`} name="giftFrom" maxLength={GIFT_CARD_LIMITS.from} defaultValue={values.giftFrom} autoComplete="off" className={roundField} />
+        </div>
+      </div>
+      <label htmlFor={`${id}-message`} className={`${label} mt-3`}>
+        Message <span className="font-normal text-ink-soft">(up to {GIFT_CARD_LIMITS.message} characters)</span>
+      </label>
+      <textarea id={`${id}-message`} name="giftMessage" maxLength={GIFT_CARD_LIMITS.message} rows={3} defaultValue={values.giftMessage} className={roundField} />
+    </details>
+  );
+}
 
 /** The optional "Notes for the shop" box on checkout. Keeps its text after an error. */
 export function NotesField({ id }: { id: string }) {

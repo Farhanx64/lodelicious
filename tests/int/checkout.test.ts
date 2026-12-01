@@ -108,6 +108,21 @@ describe("bag and order (D35)", () => {
     expect((again!.lines as { unitPriceCents: number }[])[0].unitPriceCents).toBe(425);
   });
 
+  it("keeps a gift card on the order without sending it to staff review (D73)", async () => {
+    const token = newCartToken();
+    const bar = await stock("phillips-milk-chocolate-bar", 10);
+    await changeBag(payload, token, { unitId: String(bar.id), quantity: 1, mode: "add" }, ctx);
+    const form = { ...CONTACT, pickup: "2026-10-06|11:00", giftTo: "Mom", giftFrom: " Sam\u0007 ", giftMessage: "Happy birthday!\nLove you" };
+    const placed = await placeOrder(payload, { cartToken: token, form, now: NOW }, ctx);
+    if (!placed.ok) throw new Error(placed.error);
+    const order = await findByToken(payload, "orders", placed.number, placed.token);
+    expect(order).toMatchObject({ fulfillmentStatus: "preparing", giftCard: { to: "Mom", from: "Sam", message: "Happy birthday!\nLove you" } });
+
+    const token2 = newCartToken();
+    await changeBag(payload, token2, { unitId: String(bar.id), quantity: 1, mode: "add" }, ctx);
+    expect(await placeOrder(payload, { cartToken: token2, form: { ...form, giftMessage: "x".repeat(251) }, now: NOW }, ctx)).toMatchObject({ ok: false, error: expect.stringMatching(/250/) });
+  });
+
   it("treats a double submit as one order", async () => {
     const token = newCartToken();
     const bar = await stock("phillips-milk-chocolate-bar", 10);

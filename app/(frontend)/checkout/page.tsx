@@ -20,7 +20,7 @@ import {
   TotalsCard,
 } from "@/components/checkout/CheckoutLayout";
 import { ContactFields } from "@/components/checkout/ContactFields";
-import { NotesField } from "@/components/checkout/FormFields";
+import { GiftCardFields, NotesField } from "@/components/checkout/FormFields";
 import { FulfillmentChoice } from "@/components/checkout/FulfillmentChoice";
 import { AddOnButton, QtyStepper, RemoveLine } from "@/components/checkout/OrderSummaryParts";
 import { PickupSelect } from "@/components/checkout/PickupSelect";
@@ -223,6 +223,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               <PickupSelect slots={slots} id="checkout-pickup" />
             </fieldset>
           )}
+          <GiftCardFields id="checkout-gift" />
           <div className="mb-6">
             <NotesField id="checkout-notes" />
             {store.allergyNotice && (

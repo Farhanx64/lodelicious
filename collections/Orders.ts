@@ -107,6 +107,19 @@ export const Orders: CollectionConfig = {
             pickupFields,
             { name: "summary", type: "ui", admin: { components: { Field: "@/components/admin/RecordSummary#OrderSummary" } } },
             { name: "notes", label: "Customer notes", type: "textarea", access: frozen },
+            {
+              // D73: the card that goes with the order, as the customer wrote it at checkout.
+              name: "giftCard",
+              label: "Gift card",
+              type: "group",
+              access: frozen,
+              admin: { description: "Write this on the card that goes with the order." },
+              fields: [
+                { name: "to", label: "To", type: "text", access: frozen },
+                { name: "from", label: "From", type: "text", access: frozen },
+                { name: "message", label: "Message", type: "textarea", access: frozen },
+              ],
+            },
             staffNotesField,
           ],
         },
