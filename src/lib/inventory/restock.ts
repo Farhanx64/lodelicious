@@ -30,7 +30,7 @@ export type PerishableCheck = { ok: true } | { ok: false; error: string };
 export function checkPerishables(perishableNames: readonly string[], canConfirm: boolean, confirmed: boolean): PerishableCheck {
   if (perishableNames.length === 0) return { ok: true };
   const names = perishableNames.join(", ");
-  if (!canConfirm) return { ok: false, error: `${names} is perishable. Only the owner or a manager can put perishable items back in stock.` };
+  if (!canConfirm) return { ok: false, error: `${names} is perishable. Putting perishable items back in stock needs the "Count and adjust stock" permission.` };
   if (!confirmed) return { ok: false, error: `${names} is perishable. Tick the confirmation that it is unopened and still fit to sell.` };
   return { ok: true };
 }

@@ -38,7 +38,7 @@ describe("checkPerishables", () => {
     expect(checkPerishables([], false, false)).toEqual({ ok: true });
   });
   it("needs an owner or manager, and their confirmation", () => {
-    expect(checkPerishables(["Fresh fruit"], false, true)).toMatchObject({ ok: false, error: expect.stringMatching(/Only the owner or a manager/) });
+    expect(checkPerishables(["Fresh fruit"], false, true)).toMatchObject({ ok: false, error: expect.stringMatching(/Count and adjust stock/) });
     expect(checkPerishables(["Fresh fruit"], true, false)).toMatchObject({ ok: false, error: expect.stringMatching(/Tick the confirmation/) });
     expect(checkPerishables(["Fresh fruit"], true, true)).toEqual({ ok: true });
   });

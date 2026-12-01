@@ -1,6 +1,6 @@
 import { APIError, ValidationError, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type CollectionBeforeValidateHook, type CollectionConfig } from "payload";
 
-import { ROLES, canManageCommerce, hasRole, isOwner, isStaff, ownerField } from "../src/access/roles";
+import { PERMISSIONS, ROLES, can, hasRole, isOwner, isStaff, ownerField, presetFor, type Role } from "../src/access/roles";
 import { isPreviewEnv } from "../src/lib/app-env";
 import { sameEmail } from "../src/lib/owner-setup";
 import { passwordProblem } from "../src/lib/password-policy";
@@ -51,6 +51,28 @@ const enforcePasswordPolicy: CollectionBeforeValidateHook = ({ data }) => {
   return data;
 };
 
+const sameSet = (a: readonly string[] | null | undefined, b: readonly string[]) => Array.isArray(a) && a.length === b.length && b.every((x) => a.includes(x));
+
+/**
+ * Permissions follow the role until the owner customises them (D72):
+ * - a new account with no permissions ticked gets its role's preset;
+ * - when the role changes and the permissions are still the old role's preset, they move to the
+ *   new role's preset. Customised permissions are never overwritten.
+ */
+const permissionsFollowRole: CollectionBeforeChangeHook = ({ data, originalDoc, operation }) => {
+  const roles = (data.roles ?? originalDoc?.roles ?? []) as Role[];
+  const given = data.permissions as string[] | null | undefined;
+  if (operation === "create") {
+    if (!Array.isArray(given) || given.length === 0) data.permissions = presetFor(roles);
+    return data;
+  }
+  const oldRoles = (originalDoc?.roles ?? []) as Role[];
+  if (sameSet(oldRoles, roles)) return data;
+  const current = given ?? (originalDoc?.permissions as string[] | null | undefined);
+  if (!Array.isArray(current) || sameSet(current, presetFor(oldRoles))) data.permissions = presetFor(roles);
+  return data;
+};
+
 /** The same policy for a password set through the "forgot password" email link. */
 const resetPasswordPolicy: CollectionBeforeOperationHook = ({ args, operation }) => {
   if (operation !== "resetPassword") return args;
@@ -82,7 +104,7 @@ export const Users: CollectionConfig = {
     create: isOwner,
     delete: isOwner,
     read: ({ req }) => {
-      if (canManageCommerce(req.user)) return true;
+      if (can(req.user, "system")) return true;
       return req.user ? { id: { equals: req.user.id } } : false;
     },
     update: ({ req }) => {
@@ -93,7 +115,7 @@ export const Users: CollectionConfig = {
   hooks: {
     beforeOperation: [resetPasswordPolicy],
     beforeValidate: [onlyExpectedFirstOwner, enforcePasswordPolicy],
-    beforeChange: [firstUserIsOwner],
+    beforeChange: [firstUserIsOwner, permissionsFollowRole],
     afterChange: [auditCollection(["roles", "email"])],
     afterDelete: [auditDelete(["roles", "email"])],
   },
@@ -118,7 +140,20 @@ export const Users: CollectionConfig = {
         update: ownerField,
       },
       admin: {
-        description: "Only the owner can change roles. Prices and refunds are limited to owner and manager.",
+        description: "Only the owner can change roles. The role sets this person's starting permissions below.",
+      },
+    },
+    {
+      // D72: what this person may do. Owner only; the owner always has everything.
+      name: "permissions",
+      type: "select",
+      hasMany: true,
+      options: PERMISSIONS.map((p) => ({ label: p.label, value: p.value })),
+      access: { create: ownerField, update: ownerField },
+      admin: {
+        description:
+          "Tick what this person may do. A new account starts with its role's usual permissions; untick or add as you like. Staff accounts and permissions themselves stay with the owner. The owner always has every permission.",
+        condition: (data) => !(data?.roles ?? []).includes("owner"),
       },
     },
   ],

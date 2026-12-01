@@ -1,6 +1,6 @@
 import type { GlobalConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditGlobal } from "../src/hooks/audit";
 import { normalizeSavedColors, validateSavedColors } from "../src/lib/color-palette";
 
@@ -13,7 +13,7 @@ export const ColorPalette: GlobalConfig = {
   slug: "color-palette",
   label: "Saved colours",
   admin: { group: "Website", hidden: true },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("website") },
   hooks: {
     beforeChange: [({ data }) => ({ ...data, colors: normalizeSavedColors(data.colors) })],
     afterChange: [auditGlobal(["colors"])],

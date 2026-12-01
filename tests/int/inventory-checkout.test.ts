@@ -376,8 +376,8 @@ describe("cancelling never restocks; an explicit restock does", () => {
   it("refuses perishable items unless an owner or manager confirms they are fit to sell", async () => {
     const { p, saved } = await paidOrder(10, 2, { title: "Fresh fruit cup", perishable: true });
     const lines = [{ product: p.id, quantity: 1 }];
-    await expect(restock({ order: saved.id, restockLines: lines }, w.fulfillment)).rejects.toThrow(/Only the owner or a manager/);
-    await expect(restock({ order: saved.id, restockLines: lines, confirmPerishable: true }, w.fulfillment)).rejects.toThrow(/Only the owner or a manager/);
+    await expect(restock({ order: saved.id, restockLines: lines }, w.fulfillment)).rejects.toThrow(/Count and adjust stock/);
+    await expect(restock({ order: saved.id, restockLines: lines, confirmPerishable: true }, w.fulfillment)).rejects.toThrow(/Count and adjust stock/);
     await expect(restock({ order: saved.id, restockLines: lines })).rejects.toThrow(/Tick the confirmation/);
     expect(await liveStock(payload, p.id)).toBe(8);
     await restock({ order: saved.id, restockLines: lines, confirmPerishable: true }, w.owner);
@@ -435,7 +435,7 @@ describe("staff counts and adjustments (the product form's stock is read-only)",
 
   it("keeps counts and adjustments from fulfillment staff and from anyone signed out, and keeps rows immutable", async () => {
     const p = await makeProduct(w, { stock: 5 });
-    await expect(record({ kind: "count", product: p.id, countedQuantity: 1 }, w.fulfillment)).rejects.toThrow(/owner or a manager/);
+    await expect(record({ kind: "count", product: p.id, countedQuantity: 1 }, w.fulfillment)).rejects.toThrow(/permission to count or adjust stock/);
     await expect(payload.create({ collection: "stock-adjustments", data: { kind: "count", product: p.id, countedQuantity: 1, note: "x" } as never, overrideAccess: false })).rejects.toThrow();
     await expect(payload.create({ collection: "stock-adjustments", data: { kind: "count", product: p.id, countedQuantity: 1, note: "x" } as never, overrideAccess: true })).rejects.toThrow(/Sign in/);
     expect(await liveStock(payload, p.id)).toBe(5);

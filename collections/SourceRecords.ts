@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, FieldAccess } from "payload";
 
-import { isCommerceManager, isStaff, nobody } from "../src/access/roles";
+import { isStaff, nobody, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection } from "../src/hooks/audit";
 
@@ -51,7 +51,7 @@ export const SourceRecords: CollectionConfig = {
   access: {
     read: isStaff,
     create: nobody,
-    update: isCommerceManager,
+    update: allow("catalog"),
     delete: nobody,
   },
   hooks: {

@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditGlobal } from "../src/hooks/audit";
 import { DEFAULT_HOLD_MINUTES } from "../src/lib/inventory/types";
 
@@ -23,7 +23,7 @@ export const InventorySettings: GlobalConfig = {
   slug: "inventory-settings",
   label: "Inventory settings",
   admin: { group: "Settings", description: "Whether uncounted products can be bought, how long checkout holds stock, and how old a stock count may be before it stops sales." },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("settings") },
   hooks: { afterChange: [auditGlobal(["holdMinutes", "maxStockAgeHours", "untrackedAvailable"])] },
   fields: [
     {

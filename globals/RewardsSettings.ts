@@ -1,6 +1,6 @@
 import type { GlobalConfig } from "payload";
 
-import { isCommerceManager, isStaff, ownerField } from "../src/access/roles";
+import { isStaff, ownerField, allow } from "../src/access/roles";
 import { auditGlobal } from "../src/hooks/audit";
 import { guardRewardsSettings } from "../src/hooks/rewards";
 import { DEFAULT_PROGRAM_NAME, MAX_POINTS_PER_DOLLAR } from "../src/lib/rewards/program";
@@ -18,7 +18,7 @@ export const RewardsSettings: GlobalConfig = {
     description:
       "Members earn points on what they pay before tax and spend them on a fixed amount off a shop order. Changing the earn rate, rewards, welcome points or terms of an approved program needs the owner's approval again.",
   },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("settings") },
   hooks: {
     beforeChange: [guardRewardsSettings],
     afterChange: [auditGlobal(["enabled", "approved", "programName", "pointsPerDollar", "welcomePoints", "rewards", "terms"])],

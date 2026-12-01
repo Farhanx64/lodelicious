@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 
 /**
@@ -16,7 +16,7 @@ export const TaxClasses: CollectionConfig = {
     defaultColumns: ["name", "rateBasisPoints", "approved"],
     description: "Sales tax rates. Until every rate in a sale is approved, checkout shows the tax as an estimate. Choose the defaults under Settings → Checkout & reservations.",
   },
-  access: { read: isStaff, create: isCommerceManager, update: isCommerceManager, delete: isCommerceManager },
+  access: { read: isStaff, create: allow("settings"), update: allow("settings"), delete: allow("settings") },
   hooks: {
     afterChange: [auditCollection(["name", "rateBasisPoints", "approved"])],
     afterDelete: [auditDelete(["name", "rateBasisPoints", "approved"])],

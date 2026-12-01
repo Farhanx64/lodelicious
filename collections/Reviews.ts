@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { anyone, isStaff } from "../src/access/roles";
+import { anyone, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { MAX_REVIEW_NAME_LENGTH, MAX_REVIEW_TEXT_LENGTH } from "../src/lib/reviews/shared";
 
@@ -22,7 +22,7 @@ export const Reviews: CollectionConfig = {
   },
   defaultSort: "-date",
   // Anyone may read (they are on the home page); only staff add, change or remove them.
-  access: { read: anyone, create: isStaff, update: isStaff, delete: isStaff },
+  access: { read: anyone, create: allow("reviews"), update: allow("reviews"), delete: allow("reviews") },
   hooks: { afterChange: [auditCollection(["name", "rating", "featured"])], afterDelete: [auditDelete(["name", "rating"])] },
   fields: [
     {

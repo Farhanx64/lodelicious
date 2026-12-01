@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isCommerceManager, isStaff, nobody } from "../src/access/roles";
+import { isStaff, nobody, allow } from "../src/access/roles";
 import { auditCollection } from "../src/hooks/audit";
 import { applyPointsAdjustment } from "../src/hooks/rewards";
 
@@ -19,7 +19,7 @@ export const RewardAdjustments: CollectionConfig = {
     description: "Add or take away a member's points, for example a goodwill gesture or a purchase made in the shop. The balance can't go below zero.",
   },
   defaultSort: "-createdAt",
-  access: { read: isStaff, create: isCommerceManager, update: nobody, delete: nobody },
+  access: { read: isStaff, create: allow("rewards"), update: nobody, delete: nobody },
   hooks: {
     beforeChange: [applyPointsAdjustment],
     afterChange: [auditCollection(["member", "points", "note"])],

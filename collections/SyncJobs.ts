@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isCommerceManager, nobody } from "../src/access/roles";
+import { nobody, allow } from "../src/access/roles";
 
 /**
  * One row per restartable background job (catalog import, Clover stock sync). Holds the
@@ -17,7 +17,7 @@ export const SyncJobs: CollectionConfig = {
     description: "Background jobs such as the Clover stock sync: whether each is running, its last success and its last error. Read-only. /ops/system-check also shows the sync's health.",
   },
   access: {
-    read: isCommerceManager,
+    read: allow("system"),
     create: nobody,
     update: nobody,
     delete: nobody,

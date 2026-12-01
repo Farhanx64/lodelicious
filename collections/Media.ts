@@ -3,7 +3,7 @@ import path from "path";
 
 import { APIError, type Access, type CollectionBeforeOperationHook, type CollectionConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { isProductionEnv } from "../src/lib/app-env";
 
@@ -82,9 +82,9 @@ export const Media: CollectionConfig = {
   },
   access: {
     read: mediaRead,
-    create: isCommerceManager,
-    update: isCommerceManager,
-    delete: isCommerceManager,
+    create: allow("catalog"),
+    update: allow("catalog"),
+    delete: allow("catalog"),
   },
   hooks: {
     beforeOperation: [limitUploadSize],

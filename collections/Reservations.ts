@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { isOwner, isStaff, nobody } from "../src/access/roles";
+import { isOwner, isStaff, nobody, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { advanceWhenPaid } from "../src/hooks/payment-status";
@@ -43,7 +43,7 @@ export const Reservations: CollectionConfig = {
     listSearchableFields: ["number", "customer.name", "customer.email"],
   },
   defaultSort: "-createdAt",
-  access: { read: isStaff, create: nobody, update: isStaff, delete: isOwner },
+  access: { read: isStaff, create: nobody, update: allow("orders"), delete: isOwner },
   hooks: {
     beforeChange: [guardStockStatus, advanceWhenPaid("reservations")],
     afterChange: [auditCollection(["paymentStatus", "reservationStatus", "stockStatus", "amountPaidCents", "balanceDueCents", "staffNotes"]), releaseHoldOnCancel("reservationStatus"), settleRewardsAfterChange("reservations"), sendRecordEmails("reservations"), printPaidToClover("reservations")],

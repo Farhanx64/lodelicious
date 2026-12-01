@@ -1840,3 +1840,23 @@ advisories; used only by the local WebP script and the Node build), plus `npm au
 - **Left:** `happy-dom` (high) inside `@payloadcms/richtext-lexical`'s server-side Lexical
   conversion, with no fixed Payload release yet; drizzle-kit/esbuild (moderate) in migration
   tooling that never runs on the Worker.
+
+## D72 — Per-employee permissions set by the owner (2026-12-01)
+
+Before this, staff had one of three fixed roles. Now each staff account has a **Permissions** list
+(Staff → Staff accounts) that only the owner can edit; the role is a preset.
+- Permissions (`PERMISSIONS` in `src/access/roles.ts`): orders (update orders and reservations),
+  labels, inquiries, reviews, sales (money on /dashboard), payments (payment status and refunds),
+  catalog (products, prices, categories, photos, source records), stock (counts, adjustments,
+  perishable restock), website (home page, store details, colour palette, policy drafts), settings
+  (checkout, shipping, tax classes, gift builder, events, inventory, rewards program), rewards
+  (members and points), system (staff list, audit log, sync jobs, /ops/system-check).
+- Presets reproduce the old roles exactly: manager = all; fulfillment = orders, labels, inquiries,
+  reviews, sales. Migration `staff_permissions` backfills every existing account from its roles.
+  `can()` falls back to the preset for an account without a list.
+- Always owner-only, whatever is ticked: staff accounts, roles and permissions, deleting orders,
+  reservations, inquiries and members, approving policies and the rewards program.
+- A new account with nothing ticked gets its role's preset; a role change moves permissions to the
+  new preset only if they were still the old preset. Payload reloads `req.user` from the database
+  on each request, so removing a permission takes effect immediately.
+- Reads stay open to all staff as before; permissions gate changes and the dashboard's money.

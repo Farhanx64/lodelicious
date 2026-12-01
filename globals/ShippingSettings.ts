@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from "payload";
 
-import { isCommerceManager, isStaff } from "../src/access/roles";
+import { isStaff, allow } from "../src/access/roles";
 import { withCents } from "../src/fields/money";
 import { auditGlobal } from "../src/hooks/audit";
 import { DEFAULT_BOXES } from "../src/lib/shipping/boxes";
@@ -76,7 +76,7 @@ export const ShippingSettings: GlobalConfig = {
   slug: "shipping-settings",
   label: "Shipping",
   admin: { group: "Settings", description: "Shipping rates for shop orders and gift baskets. An order pays one shipping charge: the highest rate that applies to anything in it, never the rates added together. Pickup is always free." },
-  access: { read: isStaff, update: isCommerceManager },
+  access: { read: isStaff, update: allow("settings") },
   hooks: { afterChange: [auditGlobal(["shippingEnabled", "flatRateCents", "basketSmallCents", "basketMediumCents", "basketLargeCents", "basketLargerCents", "chargeByBox", "boxes"])] },
   fields: [
     {

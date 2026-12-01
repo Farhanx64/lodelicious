@@ -27,6 +27,7 @@ import * as migration_20261114_171155_status_emails from './20261114_171155_stat
 import * as migration_20261114_175855_ship_tax from './20261114_175855_ship_tax';
 import * as migration_20261116_001318_shippo_labels from './20261116_001318_shippo_labels';
 import * as migration_20261122_070816_product_reviews from './20261122_070816_product_reviews';
+import * as migration_20261201_083152_staff_permissions from './20261201_083152_staff_permissions';
 
 export const migrations = [
   {
@@ -172,6 +173,11 @@ export const migrations = [
   {
     up: migration_20261122_070816_product_reviews.up,
     down: migration_20261122_070816_product_reviews.down,
-    name: '20261122_070816_product_reviews'
+    name: '20261122_070816_product_reviews',
+  },
+  {
+    up: migration_20261201_083152_staff_permissions.up,
+    down: migration_20261201_083152_staff_permissions.down,
+    name: '20261201_083152_staff_permissions'
   },
 ];

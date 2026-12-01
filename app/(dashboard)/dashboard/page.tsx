@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getPayload } from "payload";
 
 import { Dashboard3D } from "@/components/dashboard/Dashboard3D";
+import { can } from "@/src/access/roles";
 import { dashboardStats } from "@/src/lib/dashboard/stats";
 import { formatCents } from "@/src/lib/money";
 
@@ -15,10 +16,12 @@ export default async function DashboardPage() {
   if (!user) redirect("/admin/login?redirect=%2Fdashboard");
 
   const stats = await dashboardStats(payload);
+  // Money is shown only with the "See sales figures" permission (D72); counts are for everyone.
+  const sales = can(user as Parameters<typeof can>[0], "sales");
   const tiles = [
-    { label: "Sales, last 30 days", value: formatCents(stats.revenue30Cents) },
+    ...(sales ? [{ label: "Sales, last 30 days", value: formatCents(stats.revenue30Cents) }] : []),
     { label: "Paid orders", value: String(stats.orders30) },
-    { label: "Average order", value: formatCents(stats.averageCents) },
+    ...(sales ? [{ label: "Average order", value: formatCents(stats.averageCents) }] : []),
     { label: "To pack", value: String(stats.toPack) },
   ];
 
@@ -62,7 +65,7 @@ export default async function DashboardPage() {
         ))}
       </section>
 
-      <Dashboard3D stats={stats} />
+      {sales && <Dashboard3D stats={stats} />}
 
       <section className="mt-6 grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-line bg-paper p-5">
@@ -78,7 +81,7 @@ export default async function DashboardPage() {
                     {p.name}
                   </span>
                   <span className="text-ink-soft">
-                    {p.quantity} sold · {formatCents(p.revenueCents)}
+                    {p.quantity} sold{sales ? ` · ${formatCents(p.revenueCents)}` : ""}
                   </span>
                 </li>
               ))}
