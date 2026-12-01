@@ -5,6 +5,8 @@
  * format it.
  */
 export const GIFT_CARD_LIMITS = { to: 40, from: 40, message: 250 } as const;
+/** The card as one text ("To: …\nFrom: …\n\nmessage"), as Build a Basket stores it: the limits above plus labels. */
+export const GIFT_TEXT_MAX = 400;
 export const GIFT_CARD_FIELDS = ["giftTo", "giftFrom", "giftMessage"] as const;
 
 export type GiftCard = { to: string; from: string; message: string };

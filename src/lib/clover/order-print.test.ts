@@ -151,7 +151,7 @@ describe("ticketFor", () => {
     ]);
     expect(t.note).toContain("Basket reservation SR-2001");
     expect(t.note).toContain("Basket: 3 x Truffles");
-    expect(t.note).toContain("Card message: Happy birthday");
+    expect(t.note).toContain("GIFT CARD: Happy birthday");
     expect(t.note).toContain("Paid online $50.00. BALANCE DUE AT PICKUP $63.00");
     expect(ticketFor("reservations", reservation({ paymentStatus: "paid_in_full", amountPaidCents: 11300, balanceDueCents: 0 })).note).toContain("Paid in full online $113.00");
   });

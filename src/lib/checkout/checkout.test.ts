@@ -157,7 +157,7 @@ describe("orders and payments", () => {
         message: "Happy birthday!",
         requests: "No nuts please",
       }),
-    ).toBe('Sweet basket — Medium — 14" basket\n• 1 × Turtles Box\n\nGift message: "Happy birthday!"\n\nCustomer requests (confirm before packing): No nuts please');
+    ).toBe('Sweet basket — Medium — 14" basket\n• 1 × Turtles Box\n\nGift card:\nHappy birthday!\n\nCustomer requests (confirm before packing): No nuts please');
   });
 
   it("has no payment provider in production, so live ordering stays closed", async () => {

@@ -178,7 +178,7 @@ describe("basket reservations (D36)", () => {
     expect(r!.depositCents).toBe(Math.floor((r!.totalCents * 2500 + 5000) / 10000));
     expect(r!.amountPaidCents + r!.balanceDueCents).toBe(r!.totalCents);
     expect(r!.assembly).toMatch(/^Sweet basket — Small — 12" basket\n• 1 × /);
-    expect(r!.assembly).toContain('Gift message: "Happy birthday, Sam!"');
+    expect(r!.assembly).toContain("Gift card:\nHappy birthday, Sam!");
   });
 
   it("uses a flat deposit, allows paying in full, and sends requests to staff review", async () => {

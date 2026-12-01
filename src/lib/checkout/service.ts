@@ -1090,7 +1090,7 @@ export async function reserveBasket(
             ],
             shippingCents: fulfillment.shippingCents,
             fulfillmentNote: `${reservation.number}: ${fulfillmentNote(fulfillment)}${paidInFull ? "" : `; balance ${formatCents(reservation.totalCents - chargeCents)} due at pickup`}`,
-            customerNote: [input.draft.message && `Gift message: ${input.draft.message}`, input.draft.requests && `Requests: ${input.draft.requests}`].filter(Boolean).join(" | ") || undefined,
+            customerNote: [input.draft.message && `Gift card: ${input.draft.message.replace(/\s+/g, " ")}`, input.draft.requests && `Requests: ${input.draft.requests}`].filter(Boolean).join(" | ") || undefined,
             shipTo: fulfillment.address,
             orderTotalCents: reservation.totalCents,
             tax: providerTaxFor(taxBasis),

@@ -1,5 +1,6 @@
 "use server";
 
+import { GIFT_TEXT_MAX, giftCardText, parseGiftCard } from "@/src/lib/checkout/gift-card";
 import { redirect } from "next/navigation";
 
 import { loadBuilderCatalog } from "@/src/lib/catalog/builder-data";
@@ -29,14 +30,17 @@ export async function checkBasket(input: unknown): Promise<GiftValidation | { er
  * Baskets are reserved, not added to the bag (D36): re-check the basket, keep it in a signed
  * cookie and continue to the reservation form.
  */
-export async function startReservation(input: { request: unknown; message: unknown; requests: unknown }): Promise<{ error: string }> {
+export async function startReservation(input: { request: unknown; giftTo?: unknown; giftFrom?: unknown; message: unknown; requests: unknown }): Promise<{ error: string }> {
   if (await isRateLimited("startReservation")) return { error: TOO_MANY_ATTEMPTS };
   const request = parseCustomRequest(input.request);
   if (!request) return { error: "That basket couldn't be read. Please refresh the page and try again." };
   const { settings, products } = await loadBuilderCatalog();
   const result = validateGift(request, settings, catalogOf(products));
   if (!result.complete) return { error: result.violations[0]?.message ?? "Please finish your basket first." };
-  await saveBasketDraft({ request, message: String(input.message ?? "").slice(0, 300), requests: String(input.requests ?? "").slice(0, 500) });
+  // To / From / message like the checkout gift card (D73), kept as one card text on the basket.
+  const gift = parseGiftCard({ giftTo: input.giftTo, giftFrom: input.giftFrom, giftMessage: input.message });
+  if (!gift.ok) return { error: gift.error };
+  await saveBasketDraft({ request, message: giftCardText(gift.card).slice(0, GIFT_TEXT_MAX), requests: String(input.requests ?? "").slice(0, 500) });
   redirect("/reserve");
 }
 

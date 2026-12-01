@@ -1,5 +1,6 @@
 "use client";
 
+import { GIFT_CARD_LIMITS } from "@/src/lib/checkout/gift-card";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 import { checkBasket, startReservation } from "@/app/(frontend)/build-a-basket/actions";
@@ -48,6 +49,8 @@ export function BasketBuilder({ settings, products, display, budgetNotice, previ
   const [budgetText, setBudgetText] = useState("");
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [category, setCategory] = useState("");
+  const [giftTo, setGiftTo] = useState("");
+  const [giftFrom, setGiftFrom] = useState("");
   const [message, setMessage] = useState("");
   const [requests, setRequests] = useState("");
   const [serverResult, setServerResult] = useState<GiftValidation | { error: string } | null>(null);
@@ -401,18 +404,33 @@ export function BasketBuilder({ settings, products, display, budgetNotice, previ
           <h2 id={`${ids}-msg-h`} className="mb-3 font-display text-2xl">
             5. Message &amp; requests
           </h2>
+          <p className="mb-3 text-sm text-ink-soft">Optional: we&rsquo;ll hand-write your gift card and tuck it in with the basket.</p>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor={`${ids}-gift-to`} className="mb-1 block text-sm font-semibold">
+                To
+              </label>
+              <input id={`${ids}-gift-to`} value={giftTo} maxLength={GIFT_CARD_LIMITS.to} autoComplete="off" onChange={(e) => setGiftTo(e.target.value)} className="min-h-11 w-full border border-ink-soft bg-paper px-3" />
+            </div>
+            <div>
+              <label htmlFor={`${ids}-gift-from`} className="mb-1 block text-sm font-semibold">
+                From
+              </label>
+              <input id={`${ids}-gift-from`} value={giftFrom} maxLength={GIFT_CARD_LIMITS.from} autoComplete="off" onChange={(e) => setGiftFrom(e.target.value)} className="min-h-11 w-full border border-ink-soft bg-paper px-3" />
+            </div>
+          </div>
           <label htmlFor={`${ids}-message`} className="mb-1 block text-sm font-semibold">
-            Gift message (optional)
+            Gift card message
           </label>
           <textarea
             id={`${ids}-message`}
             value={message}
-            maxLength={300}
+            maxLength={GIFT_CARD_LIMITS.message}
             rows={3}
             onChange={(e) => setMessage(e.target.value)}
             className="mb-1 w-full border border-ink-soft bg-paper p-3"
           />
-          <p className="mb-4 text-sm text-ink-soft">{300 - message.length} characters left</p>
+          <p className="mb-4 text-sm text-ink-soft">{GIFT_CARD_LIMITS.message - message.length} characters left</p>
           <label htmlFor={`${ids}-requests`} className="mb-1 block text-sm font-semibold">
             Dietary needs or special requests (optional)
           </label>
@@ -558,7 +576,7 @@ export function BasketBuilder({ settings, products, display, budgetNotice, previ
                 disabled={reserving}
                 onClick={() =>
                   startReserve(async () => {
-                    const r = await startReservation({ request, message, requests });
+                    const r = await startReservation({ request, giftTo, giftFrom, message, requests });
                     if (r?.error) setReserveError(r.error);
                   })
                 }

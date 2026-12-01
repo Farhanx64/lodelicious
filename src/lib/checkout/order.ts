@@ -45,7 +45,7 @@ export function assemblyInstructions(input: {
     `${input.title}${input.basketSizeIn ? ` — ${input.basketSizeIn}" basket` : ""}`,
     ...input.components.map((c) => `• ${c.quantity} × ${c.name}`),
   ];
-  if (input.message?.trim()) lines.push("", `Gift message: "${input.message.trim()}"`);
+  if (input.message?.trim()) lines.push("", `Gift card:\n${input.message.trim()}`);
   if (input.requests?.trim()) lines.push("", `Customer requests (confirm before packing): ${input.requests.trim()}`);
   return lines.join("\n");
 }

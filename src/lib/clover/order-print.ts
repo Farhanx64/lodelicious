@@ -168,7 +168,7 @@ export function ticketFor(collection: PrintCollection, doc: PrintRecord): Ticket
     lines.push({ name: `1 x ${flat(basket.title, 100) || "Gift basket"}`.slice(0, NAME_MAX), price: Math.max(0, totalCents - taxCents - shippingCents) });
     const parts = (basket.components ?? []).map((c) => `${int(c.quantity) || 1} x ${flat(c.name, 60)}`);
     if (parts.length) extra.push(`Basket: ${parts.join("; ")}`.slice(0, 400));
-    if (basket.message) extra.push(`Card message: ${flat(basket.message, 200)}`);
+    if (basket.message) extra.push(`GIFT CARD: ${flat(basket.message, 400)}`);
     if (basket.requests) extra.push(`Requests: ${flat(basket.requests, 200)}`);
     const paid = int(r.amountPaidCents);
     const due = int(r.balanceDueCents);
