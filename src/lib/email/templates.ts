@@ -11,6 +11,7 @@
  * What never goes into an email: a payment card or reference, the access token hash, `staffNotes`, the
  * stock note. The caller passes only the fields below, so there is nothing else to leak.
  */
+import { giftCardText } from "../checkout/gift-card";
 import { brandColor, buttonColor } from "../brand-color";
 import { formatCents } from "../money";
 
@@ -155,6 +156,8 @@ const firstName = (name: string): string => oneLine(name).split(" ")[0] || "ther
 export type EmailLine = { title: string; option?: string | null; quantity: number; unitPriceCents: number; lineTotalCents: number };
 
 export type OrderEmail = {
+  /** The gift card written at checkout (D73), or null. */
+  giftCard?: { to: string; from: string; message: string } | null;
   number: string;
   customerName: string;
   lines: EmailLine[];
@@ -264,6 +267,7 @@ export function customerOrderConfirmation(d: OrderEmail): Rendered {
       ],
     },
   ];
+  if (d.giftCard) blocks.push({ kind: "quote", label: "Your gift card", text: giftCardText(d.giftCard) });
   if (d.notes.trim()) blocks.push({ kind: "quote", label: "Your note", text: d.notes });
   blocks.push({ kind: "heading", text: d.shipTo ? "Our shop" : "Pick up at" }, { kind: "p", text: storeFooter(d.store).join("\n") });
   if (d.link) blocks.push({ kind: "p", text: "You can see your order at any time here. Keep this link private; anyone who has it can see the order." }, { kind: "link", label: "View your order", url: d.link });
@@ -395,6 +399,7 @@ export function staffNewOrder(d: OrderEmail): Rendered {
     { kind: "rows", rows: [...contactRows(d), whereRow(d), ...shippingRows(d), ["Total paid", money(d.totalCents)], [oneLine(d.taxLabel || "Tax"), money(d.taxCents) + (d.taxApproved ? "" : " (estimate: tax class not approved)")]] },
     { kind: "items", items: d.lines.map(lineBlock) },
   ];
+  if (d.giftCard) blocks.push({ kind: "quote", label: "Gift card: write this on the card", text: giftCardText(d.giftCard) });
   if (d.notes.trim()) blocks.push({ kind: "quote", label: "Customer note", text: d.notes });
   blocks.push(...adminBlock(d.adminLink));
   return build(`${testPrefix(d.testMode)}New order ${d.number}${d.staffReview ? " (needs staff review)" : ""}: ${money(d.totalCents)}, ${whereSubject(d)}`, blocks, [oneLine(d.store.name)], d.store);

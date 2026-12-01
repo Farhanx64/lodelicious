@@ -30,6 +30,7 @@
  *
  * Written from Clover's public docs (read 2026-11-13); what must still be checked is in D61.
  */
+import { giftCardLine } from "../checkout/gift-card";
 import crypto from "node:crypto";
 
 import type { Payload } from "payload";
@@ -155,6 +156,8 @@ export function ticketFor(collection: PrintCollection, doc: PrintRecord): Ticket
     taxCents = int(o.totals?.taxCents);
     totalCents = int(o.totals?.totalCents);
     if (int(o.totals?.discountCents) > 0) extra.push(`Reward discount ${formatCents(int(o.totals?.discountCents))} (already taken off the lines)`);
+    const gift = giftCardLine(o.giftCard);
+    if (gift) extra.push(`GIFT CARD: ${flat(gift, 300)}`);
     if (o.notes) extra.push(`Customer note: ${flat(o.notes, 300)}`);
   } else {
     const r = doc as Reservation;

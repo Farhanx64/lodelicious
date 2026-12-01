@@ -1860,3 +1860,15 @@ Before this, staff had one of three fixed roles. Now each staff account has a **
   new preset only if they were still the old preset. Payload reloads `req.user` from the database
   on each request, so removing a permission takes effect immediately.
 - Reads stay open to all staff as before; permissions gate changes and the dashboard's money.
+
+## D73 — Gift card at checkout (2026-12-01)
+
+A customer asked the owner to write a to/from message on a basket bought through the normal bag,
+which only had "notes" (and notes send an order to staff review, D42). Checkout now has an optional,
+folded "Add a gift card (free)" section: **To** (40), **From** (40), **Message** (250, line breaks
+kept), cleaned and length-checked on the server (`src/lib/checkout/gift-card.ts`).
+- Stored on the order as frozen `giftCard` (to, from, message), part of the order's idempotency key.
+- Shown on the order page, in the customer confirmation ("Your gift card") and the staff alert
+  ("Gift card: write this on the card"), and on the Clover ticket as `GIFT CARD: To … · From … · "…"`.
+- Never triggers staff review. Occasion-page FAQs now point to it.
+- Build a Basket keeps its single gift message for now; adding To/From there is a follow-up.

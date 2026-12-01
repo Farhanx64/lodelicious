@@ -84,6 +84,7 @@ function orderData(o: Order, forStaff: boolean, env: EnvLike, store: StoreSettin
     shipTo: shipToLine(o),
     shippingCents: num(o.fulfillment?.shippingCents),
     notes,
+    giftCard: o.giftCard?.to || o.giftCard?.from || o.giftCard?.message ? { to: str(o.giftCard?.to), from: str(o.giftCard?.from), message: str(o.giftCard?.message) } : null,
     staffReview: forStaff ? o.fulfillmentStatus === "staff_review" || Boolean(notes.trim()) : Boolean(notes.trim()),
     testMode: Boolean(o.testMode),
     link: base && o.idempotencyKey ? `${base}/order/${encodeURIComponent(o.number)}?t=${encodeURIComponent(accessUrlToken("order", o.idempotencyKey))}` : null,

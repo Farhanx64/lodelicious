@@ -1,3 +1,4 @@
+import { giftCardText } from "@/src/lib/checkout/gift-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -51,6 +52,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         )}
         <p className="mt-2 text-sm text-ink-soft">Keep this page&rsquo;s link: it&rsquo;s your receipt. We&rsquo;ll contact {order.customer.email} if anything changes.</p>
       </section>
+      {(order.giftCard?.to || order.giftCard?.from || order.giftCard?.message) && (
+        <section aria-labelledby="gift-card" className="mb-6 rounded-2xl border border-gold bg-ivory p-4">
+          <h2 id="gift-card" className="mb-2 text-xl">
+            Your gift card
+          </h2>
+          <p className="whitespace-pre-line">{giftCardText(order.giftCard)}</p>
+        </section>
+      )}
       <Summary
         lines={lines.map((l) => ({ key: l.unitId, title: l.title, detail: l.option, quantity: l.quantity, totalCents: l.lineTotalCents }))}
         subtotalCents={order.totals.subtotalCents}

@@ -44,7 +44,7 @@ export const OCCASIONS: readonly Occasion[] = [
     ],
     faqs: [
       { q: "Can you deliver a sympathy basket to a home or funeral home in Plymouth?", a: `Yes. ${PICKUP_DELIVERY} Call the shop if you need it on a specific day.` },
-      { q: "Can I add a card message?", a: "Yes. Add a gift message when you build a basket, or tell us the message when you order." },
+      { q: "Can I add a card message?", a: "Yes. Add a free gift card (to, from and your message) at checkout, or a gift message when you build a basket." },
       { q: "Can you make a basket without nuts or for a dietary need?", a: "Tell us about allergies or dietary needs when you order. We do our best with what's in stock and will contact you before making a significant change." },
     ],
   },
@@ -121,7 +121,7 @@ export const OCCASIONS: readonly Occasion[] = [
     ],
     faqs: [
       { q: "Can I send a Mother's Day basket to another state?", a: "Yes. We ship anywhere in the US, and shipping is priced at checkout from the ZIP code." },
-      { q: "Can I add a card?", a: "Yes. Add a gift message when you build a basket, or tell us the message when you order. Greeting cards are in the shop too." },
+      { q: "Can I add a card?", a: "Yes. Add a free gift card (to, from and your message) at checkout, or a gift message when you build a basket. Greeting cards are in the shop too." },
       { q: "Can I choose what goes in the basket?", a: "Yes. Build a basket online: pick a size, set a budget if you like, and choose each item." },
     ],
   },
@@ -181,7 +181,7 @@ export const OCCASIONS: readonly Occasion[] = [
     ],
     faqs: [
       { q: "Do you have sugar-free options?", a: "Yes, we carry sugar-free candy and chocolates. Ask us what's in stock, and tell us about any dietary needs when you order." },
-      { q: "Can I add a card message?", a: "Yes. Add a gift message when you build a basket, or tell us the message when you order." },
+      { q: "Can I add a card message?", a: "Yes. Add a free gift card (to, from and your message) at checkout, or a gift message when you build a basket." },
     ],
   },
   {
@@ -258,7 +258,7 @@ export const OCCASIONS: readonly Occasion[] = [
     ],
     faqs: [
       { q: "Can I ship a Father's Day basket?", a: "Yes, anywhere in the US. Shipping is priced at checkout from the ZIP code. Order early so it arrives in time." },
-      { q: "Can I add a card?", a: "Yes. Add a gift message when you build a basket, or tell us the message when you order." },
+      { q: "Can I add a card?", a: "Yes. Add a free gift card (to, from and your message) at checkout, or a gift message when you build a basket." },
     ],
   },
   {

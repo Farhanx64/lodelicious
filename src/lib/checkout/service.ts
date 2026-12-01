@@ -16,6 +16,7 @@
  * the stock can't be taken after a successful payment, the paid record is kept and flagged for
  * staff, and nobody is charged again.
  */
+import { parseGiftCard } from "./gift-card";
 import crypto from "node:crypto";
 
 import type { Payload } from "payload";
@@ -612,6 +613,9 @@ export async function placeOrder(
   const fulfillment = live.value;
   const slot = fulfillment.slot;
   const notes = String(input.form.notes ?? "").trim().slice(0, 500);
+  // The gift card (D73) is written on the card; unlike notes it never sends the order to staff review.
+  const gift = parseGiftCard(input.form);
+  if (!gift.ok) return gift;
   const card = cardSource(provider, input.form);
   if (!card.ok) return card;
 
@@ -637,6 +641,7 @@ export async function placeOrder(
     contact.contact,
     slot,
     notes,
+    ...(gift.card ? [["gift", gift.card.to, gift.card.from, gift.card.message]] : []),
     ...(input.submission ? [input.submission] : []),
     ...(reward.memberId === null ? [] : [["member", reward.memberId, reward.option?.id ?? "", redeemedPoints, priced.discountCents]]),
     // Shipping is part of what was agreed (D54). Pickup orders keep their earlier keys.
@@ -679,6 +684,7 @@ export async function placeOrder(
       customer: contact.contact,
       ...fulfillmentData(fulfillment),
       notes,
+      ...(gift.card ? { giftCard: gift.card } : {}),
       lines: taxed.payable.map((l, i) => ({
         unitId: l.unitId,
         title: l.title,
