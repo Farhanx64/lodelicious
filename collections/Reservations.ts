@@ -14,6 +14,8 @@ import {
   customerFields,
   frozen,
   fulfillmentFields,
+  trackingFields,
+  customerMessageField,
   identityFields,
   orderEmailFields,
   paymentAttempts,
@@ -66,10 +68,14 @@ export const Reservations: CollectionConfig = {
             { label: "Confirmed", value: "confirmed" },
             { label: "Preparing", value: "preparing" },
             { label: "Ready for pickup", value: "ready" },
+            { label: "Shipped", value: "shipped" },
             { label: "Completed", value: "completed" },
             { label: "Canceled", value: "canceled" },
           ],
-          admin: { description: "The customer is emailed once when this status is saved as Ready for pickup (pickup reservations)." },
+          admin: {
+            description:
+              "The customer is emailed once when this status is saved as Ready for pickup (pickup reservations) or Shipped (with the carrier and tracking number below, so fill those in first).",
+          },
         },
         {
           name: "paymentStatus",
@@ -97,6 +103,8 @@ export const Reservations: CollectionConfig = {
           fields: [
             customerFields,
             fulfillmentFields,
+            trackingFields,
+            customerMessageField,
             pickupFields,
             {
               name: "assembly",

@@ -178,10 +178,34 @@ function compose(collection: RecordKind, kind: EmailKind, doc: AnyRecord, env: E
   if (kind === "customer_ready") {
     if (isOrder) {
       const o = orderData(doc as Order, false, env, store);
-      return { rendered: customerReadyForPickup({ kind: "order", ...o }), to: cleanAddress((doc as Order).customer?.email), label: "customer_ready_order" };
+      return { rendered: customerReadyForPickup({ kind: "order", ...o, shopNote: str((doc as Order).customerMessage) || null }), to: cleanAddress((doc as Order).customer?.email), label: "customer_ready_order" };
     }
     const r = reservationData(doc as Reservation, false, env, store);
-    return { rendered: customerReadyForPickup({ kind: "reservation", ...r }), to: cleanAddress((doc as Reservation).customer?.email), label: "customer_ready_reservation" };
+    return { rendered: customerReadyForPickup({ kind: "reservation", ...r, shopNote: str((doc as Reservation).customerMessage) || null }), to: cleanAddress((doc as Reservation).customer?.email), label: "customer_ready_reservation" };
+  }
+  if (kind === "customer_shipped" && !isOrder) {
+    const res = doc as Reservation;
+    const r = reservationData(res, false, env, store);
+    const carrier = isCarrier(res.trackingCarrier) ? res.trackingCarrier : null;
+    const number = cleanTrackingNumber(res.trackingNumber) || null;
+    return {
+      rendered: customerShipped({
+        number: r.number,
+        customerName: r.customerName,
+        lines: [],
+        basket: { title: r.basketTitle, items: r.components.map((c) => `${c.quantity} × ${c.name}`) },
+        shipTo: r.shipTo,
+        testMode: r.testMode,
+        link: r.link,
+        store: r.store,
+        carrierName: carrier && carrier !== "other" ? CARRIER_NAMES[carrier] : null,
+        trackingNumber: number,
+        trackingUrl: trackingUrl(carrier, number),
+        shopNote: str(res.customerMessage) || null,
+      }),
+      to: cleanAddress(res.customer?.email),
+      label: "customer_shipped_reservation",
+    };
   }
   if (kind === "customer_shipped") {
     const order = doc as Order;
@@ -189,7 +213,7 @@ function compose(collection: RecordKind, kind: EmailKind, doc: AnyRecord, env: E
     const carrier = isCarrier(order.trackingCarrier) ? order.trackingCarrier : null;
     const number = cleanTrackingNumber(order.trackingNumber) || null;
     return {
-      rendered: customerShipped({ ...o, carrierName: carrier && carrier !== "other" ? CARRIER_NAMES[carrier] : null, trackingNumber: number, trackingUrl: trackingUrl(carrier, number) }),
+      rendered: customerShipped({ ...o, shopNote: str(order.customerMessage) || null, carrierName: carrier && carrier !== "other" ? CARRIER_NAMES[carrier] : null, trackingNumber: number, trackingUrl: trackingUrl(carrier, number) }),
       to: cleanAddress(order.customer?.email),
       label: "customer_shipped_order",
     };
