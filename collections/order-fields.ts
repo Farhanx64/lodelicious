@@ -194,10 +194,11 @@ const sentAt = (name: string, label: string): Field => ({ name, label, type: "da
 /**
  * Which emails have gone out (D44, D64). Written only by `src/lib/email/notify.ts`, which claims a marker with
  * one conditional UPDATE before sending, so a repeated save, a staff edit or a retry never sends twice. A
- * marker left empty means "not sent yet": the retry script sends it. Orders also record the "shipped"
- * email; reservations have no shipped status.
+ * marker left empty means "not sent yet": the retry script sends it. Orders and (since 2026-12-02)
+ * basket reservations also record the "shipped" email.
  */
-export function orderEmailFields(collection: "orders" | "reservations"): Field {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- both collections now share the same markers; callers still name theirs
+export function orderEmailFields(_collection: "orders" | "reservations"): Field {
   return {
     name: "emails",
     label: "Emails sent",
@@ -210,7 +211,7 @@ export function orderEmailFields(collection: "orders" | "reservations"): Field {
       sentAt("unknownNotifiedAt", "Staff told payment is unknown"),
       sentAt("attentionNotifiedAt", "Staff told stock needs attention"),
       sentAt("readySentAt", "Customer told it is ready for pickup"),
-      ...(collection === "orders" ? [sentAt("shippedSentAt", "Customer told it has shipped")] : []),
+      sentAt("shippedSentAt", "Customer told it has shipped"),
     ],
   };
 }
@@ -222,6 +223,18 @@ export const TRACKING_CARRIERS = [
   { label: "FedEx", value: "fedex" },
   { label: "Other", value: "other" },
 ] as const;
+
+/**
+ * A personal note from the shop, added to the customer's next status email (ready for pickup or
+ * shipped), for an apology, a delay or a thank-you (2026-12-02). Staff write it before saving the status.
+ */
+export const customerMessageField: Field = {
+  name: "customerMessage",
+  label: "Note for the customer",
+  type: "textarea",
+  maxLength: 600,
+  admin: { description: "Optional. Added to the customer's Ready for pickup or Shipped email, so write it before saving that status." },
+};
 
 /** Tracking for a shipped order (D64). Staff fill these in before saving the order as Shipped. */
 export const trackingFields: Field = {

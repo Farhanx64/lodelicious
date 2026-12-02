@@ -27,6 +27,7 @@ import {
   stockDetailFields,
   stockStatusField,
   trackingFields,
+  customerMessageField,
 } from "./order-fields";
 
 /**
@@ -104,6 +105,7 @@ export const Orders: CollectionConfig = {
             fulfillmentFields,
             ...shippingLabelFields,
             trackingFields,
+            customerMessageField,
             pickupFields,
             { name: "summary", type: "ui", admin: { components: { Field: "@/components/admin/RecordSummary#OrderSummary" } } },
             { name: "notes", label: "Customer notes", type: "textarea", access: frozen },

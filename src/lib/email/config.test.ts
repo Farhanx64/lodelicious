@@ -160,7 +160,7 @@ describe("dueEmails", () => {
     expect(dueEmails("orders", { paymentStatus: "paid", fulfillmentStatus: "completed", emails: done })).toEqual([]);
     // Reservations: ready only (they have no shipped status).
     expect(dueEmails("reservations", { paymentStatus: "deposit_paid", reservationStatus: "ready", emails: done })).toEqual(["customer_ready"]);
-    expect(dueEmails("reservations", { paymentStatus: "deposit_paid", reservationStatus: "shipped", emails: done })).toEqual([]);
+    expect(dueEmails("reservations", { paymentStatus: "deposit_paid", reservationStatus: "shipped", emails: done })).toEqual(["customer_shipped"]);
     expect(dueEmails("reservations", { paymentStatus: "deposit_pending", reservationStatus: "ready" })).toEqual([]);
   });
 

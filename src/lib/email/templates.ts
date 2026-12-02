@@ -336,9 +336,9 @@ function pickupAtBlocks(store: StoreInfo): Block[] {
   return blocks;
 }
 
-export type ReadyEmail =
+export type ReadyEmail = { shopNote?: string | null } & (
   | ({ kind: "order" } & Pick<OrderEmail, "number" | "customerName" | "lines" | "pickupLabel" | "notes" | "testMode" | "link" | "store">)
-  | ({ kind: "reservation" } & Pick<ReservationEmail, "number" | "customerName" | "basketTitle" | "components" | "balanceDueCents" | "pickupLabel" | "testMode" | "link" | "store">);
+  | ({ kind: "reservation" } & Pick<ReservationEmail, "number" | "customerName" | "basketTitle" | "components" | "balanceDueCents" | "pickupLabel" | "testMode" | "link" | "store">));
 
 export function customerReadyForPickup(d: ReadyEmail): Rendered {
   const isOrder = d.kind === "order";
@@ -346,6 +346,7 @@ export function customerReadyForPickup(d: ReadyEmail): Rendered {
   const blocks: Block[] = [
     { kind: "p", text: `Hi ${firstName(d.customerName)},` },
     { kind: "p", text: `Good news: your ${what} is ready for pickup.` },
+    ...(d.shopNote?.trim() ? ([{ kind: "quote", label: "A note from us", text: d.shopNote }] as Block[]) : []),
     ...testNote(d.testMode),
     { kind: "rows", rows: [[isOrder ? "Order" : "Reservation", d.number], ["Pickup", d.pickupLabel], ...(!isOrder && d.balanceDueCents > 0 ? ([["Balance due at pickup", money(d.balanceDueCents)]] as [string, string][]) : [])] },
   ];
@@ -363,6 +364,10 @@ export type ShippedEmail = Pick<OrderEmail, "number" | "customerName" | "lines" 
   trackingNumber: string | null;
   /** The carrier's tracking page, or null (no number, or another carrier). */
   trackingUrl: string | null;
+  /** A shipped basket reservation: its title and contents instead of priced lines. */
+  basket?: { title: string; items: string[] };
+  /** A personal note the shop wrote for this email, or null. */
+  shopNote?: string | null;
 };
 
 export function customerShipped(d: ShippedEmail): Rendered {
@@ -372,16 +377,18 @@ export function customerShipped(d: ShippedEmail): Rendered {
   ];
   const blocks: Block[] = [
     { kind: "p", text: `Hi ${firstName(d.customerName)},` },
-    { kind: "p", text: `Your order ${d.number} has shipped and is on its way to you.` },
+    { kind: "p", text: d.basket ? `Your gift basket ${d.number} has shipped and is on its way to you.` : `Your order ${d.number} has shipped and is on its way to you.` },
+    ...(d.shopNote?.trim() ? ([{ kind: "quote", label: "A note from us", text: d.shopNote }] as Block[]) : []),
     ...testNote(d.testMode),
-    { kind: "rows", rows: [["Order", d.number], ...(d.shipTo ? ([["Ship to", d.shipTo]] as [string, string][]) : []), ...tracking] },
+    { kind: "rows", rows: [[d.basket ? "Reservation" : "Order", d.number], ...(d.shipTo ? ([["Ship to", d.shipTo]] as [string, string][]) : []), ...tracking] },
   ];
   if (d.trackingUrl) blocks.push({ kind: "link", label: `Track your parcel${d.carrierName ? ` with ${d.carrierName}` : ""}`, url: d.trackingUrl });
   else if (d.trackingNumber) blocks.push({ kind: "p", text: "You can track the parcel on the carrier's website with the tracking number above." });
-  blocks.push({ kind: "heading", text: "What's in the parcel" }, { kind: "items", items: d.lines.map(lineBlock) });
-  if (d.link) blocks.push({ kind: "link", label: "View your order", url: d.link });
+  if (d.basket) blocks.push({ kind: "heading", text: d.basket.title || "Your gift basket" }, { kind: "items", items: d.basket.items.map((left) => ({ left, right: "" })) });
+  else blocks.push({ kind: "heading", text: "What's in the parcel" }, { kind: "items", items: d.lines.map(lineBlock) });
+  if (d.link) blocks.push({ kind: "link", label: d.basket ? "View your reservation" : "View your order", url: d.link });
   blocks.push({ kind: "p", text: "Questions? Just reply to this email or call us." });
-  return build(`${testPrefix(d.testMode)}Your order ${d.number} has shipped`, blocks, storeFooter(d.store), d.store);
+  return build(`${testPrefix(d.testMode)}Your ${d.basket ? "gift basket" : "order"} ${d.number} has shipped`, blocks, storeFooter(d.store), d.store);
 }
 
 // ---------------------------------------------------------------- staff emails

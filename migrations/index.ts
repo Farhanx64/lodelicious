@@ -29,6 +29,7 @@ import * as migration_20261116_001318_shippo_labels from './20261116_001318_ship
 import * as migration_20261122_070816_product_reviews from './20261122_070816_product_reviews';
 import * as migration_20261201_083152_staff_permissions from './20261201_083152_staff_permissions';
 import * as migration_20261201_201623_gift_card from './20261201_201623_gift_card';
+import * as migration_20261202_160331_reservation_shipped_and_customer_note from './20261202_160331_reservation_shipped_and_customer_note';
 
 export const migrations = [
   {
@@ -184,6 +185,11 @@ export const migrations = [
   {
     up: migration_20261201_201623_gift_card.up,
     down: migration_20261201_201623_gift_card.down,
-    name: '20261201_201623_gift_card'
+    name: '20261201_201623_gift_card',
+  },
+  {
+    up: migration_20261202_160331_reservation_shipped_and_customer_note.up,
+    down: migration_20261202_160331_reservation_shipped_and_customer_note.down,
+    name: '20261202_160331_reservation_shipped_and_customer_note'
   },
 ];

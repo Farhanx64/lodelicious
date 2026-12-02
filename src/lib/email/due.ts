@@ -75,6 +75,6 @@ export function dueEmails(collection: RecordKind, doc: DueInput): EmailKind[] {
   if (doc.paymentStatus === "unknown" && !sent("staff_unknown")) due.push("staff_unknown");
   if (paid && doc.stockStatus === "needs_attention" && !sent("staff_attention")) due.push("staff_attention");
   if (paid && status === "ready" && isPickup(doc) && !sent("customer_ready")) due.push("customer_ready");
-  if (paid && collection === "orders" && status === "shipped" && !sent("customer_shipped")) due.push("customer_shipped");
+  if (paid && status === "shipped" && !sent("customer_shipped")) due.push("customer_shipped");
   return due;
 }
