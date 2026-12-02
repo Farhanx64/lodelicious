@@ -205,7 +205,7 @@ export class CloverPaymentProvider implements PaymentProvider {
           amount: l.amountCents,
           currency: "usd",
           quantity: 1,
-          description: l.description.slice(0, 1000),
+          description: cloverDescription(l.description),
           // Clover matches each line's tax to one of the merchant's own tax rates by name and rate
           // (rate in Clover units: 6.25% = 625000), not by amount. Lody's Clover rate is "Sales Tax".
           // An order shipped outside the states the shop collects for carries Clover's zero rate
@@ -243,7 +243,8 @@ export class CloverPaymentProvider implements PaymentProvider {
       order = (await this.call("POST", "/v1/orders", this.orderBody(input), { idempotencyKey: `${input.idempotencyKey}:order`, clientIp: input.clientIp })) as CloverOrder;
     } catch (e) {
       const err = e as CloverCallError;
-      console.error(`[payment] ${input.reference}: Clover refused the order (${err.status || "no answer"} ${err.type || ""}); nothing was charged`);
+      // Clover's own reason (never card data) so a refusal can be diagnosed from the logs (2026-12-02).
+      console.error(`[payment] ${input.reference}: Clover refused the order (${err.status || "no answer"} ${err.type || ""} ${err.code || ""}: ${err.message}); nothing was charged`);
       return { status: "failed", reference: "", message: "We couldn't reach the card processor. Nothing was charged — please try again in a moment." };
     }
     const orderId = str(order.id);
@@ -303,6 +304,17 @@ export class CloverPaymentProvider implements PaymentProvider {
       return { status: "unknown" };
     }
   }
+}
+
+/**
+ * Clover refuses an order whose item description is too long ("Description length exceeds maximum
+ * allowable value"). Its docs say 1000 characters, but on 2026-12-02 the live API refused 127 and
+ * accepted 100, so descriptions are cut to 100 (with an ellipsis).
+ */
+export const CLOVER_DESCRIPTION_MAX = 100;
+export function cloverDescription(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length <= CLOVER_DESCRIPTION_MAX ? t : `${t.slice(0, CLOVER_DESCRIPTION_MAX - 1).trimEnd()}…`;
 }
 
 /** What the customer sees after a decline. Never Clover's raw text. */
