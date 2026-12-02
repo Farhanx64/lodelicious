@@ -1872,3 +1872,19 @@ kept), cleaned and length-checked on the server (`src/lib/checkout/gift-card.ts`
   ("Gift card: write this on the card"), and on the Clover ticket as `GIFT CARD: To … · From … · "…"`.
 - Never triggers staff review. Occasion-page FAQs now point to it.
 - Build a Basket keeps its single gift message for now; adding To/From there is a follow-up.
+
+## D74 — Basket reservations: Clover order lines that Clover accepts (2026-12-02)
+
+Every basket reservation since shipping went live failed to pay (SPR-1001 4 tries, SPR-1002 5,
+SPR-1003 1, then Venmo): Clover refused to create the order, so no card was ever charged. Found by
+sending Clover the same create-order call (no card, no pay; accepted test orders deleted):
+1. `"Description length exceeds maximum allowable value."` The basket went as one line listing every
+   item. Clover's docs say 1000 characters; the live API refused 127 and accepted 100. All item
+   descriptions are now cut to 100 (`cloverDescription`).
+2. `"Could not find tax rate for line item."` One basket line got a rate worked out from its amounts
+   (6.24%), not the merchant's 6.25%.
+3. With 6.25% on one line, Clover's tax was a cent higher than ours (we tax item by item), and our
+   own total check would refuse it.
+Fix: `basketCloverLines` sends one line per item plus "basket & packaging", each with its exact
+rate, so Clover's total equals ours to the cent; more than 24 lines fold the last ones together.
+The order-refusal log line now includes Clover's message.
