@@ -10,7 +10,6 @@ export type DashboardStats = {
   revenue30Cents: number;
   orders30: number;
   averageCents: number;
-  toPack: number;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -75,6 +74,5 @@ export async function dashboardStats(payload: Payload, now = new Date()): Promis
     revenue30Cents: revenue,
     orders30: docs.length,
     averageCents: docs.length ? Math.round(revenue / docs.length) : 0,
-    toPack: (statusCounts.get("staff_review") ?? 0) + (statusCounts.get("preparing") ?? 0),
   };
 }

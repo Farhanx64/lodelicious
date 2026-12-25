@@ -4,7 +4,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getPayload } from "payload";
 
+import { OrdersToFinish } from "@/components/dashboard/OrdersToFinish";
+import type { User } from "@/payload-types";
 import { can } from "@/src/access/roles";
+import { ordersToFinish, undoOffer, unfinishedHref } from "@/src/lib/dashboard/finish";
 import { dashboardStats } from "@/src/lib/dashboard/stats";
 import { formatCents } from "@/src/lib/money";
 
@@ -15,7 +18,6 @@ function list(collection: string, filters: Record<string, string> = {}): string 
 }
 
 const PAID = { "where[paymentStatus][equals]": "paid" };
-const TO_PACK = { "where[fulfillmentStatus][in][0]": "staff_review", "where[fulfillmentStatus][in][1]": "preparing" };
 
 const card = "block rounded-2xl border border-line bg-paper p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-gold hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -26,16 +28,17 @@ const card = "block rounded-2xl border border-line bg-paper p-5 shadow-sm transi
 export default async function DashboardPage() {
   const payload = await getPayload({ config });
   const { user } = await payload.auth({ headers: await headers() });
-  if (!user) redirect("/admin/login?redirect=%2Fdashboard");
+  // Staff only: a signed-in rewards member is not a staff account.
+  if (!user || user.collection !== "users") redirect("/admin/login?redirect=%2Fdashboard");
 
-  const stats = await dashboardStats(payload);
+  const [stats, finish, undo] = await Promise.all([dashboardStats(payload), ordersToFinish(payload, user as User), undoOffer(payload, user as User)]);
   // Money is shown only with the "See sales figures" permission (D72); counts are for everyone.
   const sales = can(user as Parameters<typeof can>[0], "sales");
   const tiles = [
     ...(sales ? [{ label: "Sales, last 30 days", value: formatCents(stats.revenue30Cents), href: list("orders", PAID) }] : []),
     { label: "Paid orders", value: String(stats.orders30), href: list("orders", PAID) },
     ...(sales ? [{ label: "Average order", value: formatCents(stats.averageCents), href: list("orders", PAID) }] : []),
-    { label: "To pack", value: String(stats.toPack), href: list("orders", TO_PACK) },
+    { label: "To pack", value: String(finish.toPack), href: "#orders-to-finish" },
   ];
 
   // Daily chart: money with the sales permission, otherwise the number of orders.
@@ -74,6 +77,28 @@ export default async function DashboardPage() {
           </Link>
         </nav>
       </header>
+
+      <section id="orders-to-finish" aria-labelledby="orders-to-finish-title" className="mb-8 scroll-mt-4">
+        <h2 id="orders-to-finish-title" className="font-display text-2xl">
+          Orders to finish
+        </h2>
+        <p className="mb-3 text-ink-soft">
+          {finish.total === 0 ? "Paid orders and basket reservations show up here." : `${finish.total} paid and not finished, oldest first. ${finish.toPack} to pack.`}
+        </p>
+        <OrdersToFinish items={finish.items} undo={undo} canUpdate={can(user as Parameters<typeof can>[0], "orders")} />
+        {finish.total > finish.items.length && (
+          <p className="mt-3">
+            Showing the oldest {finish.items.length} of {finish.total}. See all:{" "}
+            <Link href={unfinishedHref("orders")} className="inline-flex min-h-11 items-center underline">
+              orders
+            </Link>{" "}
+            or{" "}
+            <Link href={unfinishedHref("reservations")} className="inline-flex min-h-11 items-center underline">
+              reservations
+            </Link>
+          </p>
+        )}
+      </section>
 
       <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Last 30 days">
         {tiles.map((t) => (
