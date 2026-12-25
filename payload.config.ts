@@ -25,6 +25,7 @@ import { StockMovements } from "./collections/StockMovements";
 import { SyncJobs } from "./collections/SyncJobs";
 import { TaxClasses } from "./collections/TaxClasses";
 import { Users } from "./collections/Users";
+import { WishlistItems } from "./collections/WishlistItems";
 import { CheckoutSettings } from "./globals/CheckoutSettings";
 import { ColorPalette } from "./globals/ColorPalette";
 import { EventSettings } from "./globals/EventSettings";
@@ -106,6 +107,7 @@ export default buildConfig({
     SourceRecords,
     // Hidden from the admin
     Carts,
+    WishlistItems,
   ],
   globals: [StoreSettings, HomePage, Policies, CheckoutSettings, ShippingSettings, GiftBuilderSettings, EventSettings, InventorySettings, RewardsSettings, ColorPalette],
   // Transactional email (D44): the console by default; SMTP only with complete settings (and EMAIL_SEND_LIVE=1 on the live store).

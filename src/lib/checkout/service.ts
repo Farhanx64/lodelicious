@@ -551,6 +551,13 @@ async function findUnreconciled(payload: Payload, collection: Chargeable, owner:
 
 // ---------------------------------------------------------------- rewards (D47)
 
+/** The signed-in member a record is linked to (D75): kept whether or not the rewards program is active. */
+const linkedMember = (memberId: number | null | undefined): number | null => (typeof memberId === "number" && Number.isSafeInteger(memberId) ? memberId : null);
+
+/** Points a purchase earns: none for guests, or while the rewards program isn't active. */
+const pointsToEarn = (ctx: CheckoutContext, memberId: number | null, eligibleCents: number): number =>
+  memberId === null || !ctx.rewards.active ? 0 : pointsFor(eligibleCents, ctx.rewards.config.pointsPerDollar);
+
 /** The member placing this, and the reward they chose, checked against today's program and their live balance. */
 async function chooseReward(
   payload: Payload,
@@ -560,10 +567,10 @@ async function chooseReward(
   subtotalCents: number,
 ): Promise<{ ok: true; memberId: number | null; option: RewardOption | null } | { ok: false; error: string }> {
   const wanted = String(raw ?? "").trim();
-  const member = ctx.rewards.active && typeof memberId === "number" && Number.isSafeInteger(memberId) ? memberId : null;
+  const member = linkedMember(memberId);
   if (!wanted || wanted === "none") return { ok: true, memberId: member, option: null };
   if (member === null) return { ok: false, error: "Please sign in again to use your points." };
-  const option = ctx.rewards.config.options.find((o) => o.id === wanted);
+  const option = ctx.rewards.active ? ctx.rewards.config.options.find((o) => o.id === wanted) : undefined;
   if (!option) return { ok: false, error: "That reward isn't available any more. Please choose again." };
   if (option.discountCents > subtotalCents) return { ok: false, error: "That reward is worth more than your order. Please choose a smaller one." };
   if ((await balanceOf(payload, member)) < option.pointsRequired) return { ok: false, error: "You don't have enough points for that reward any more." };
@@ -585,7 +592,7 @@ export async function placeOrder(
      * form is one order, the same bag submitted from a fresh form later is a new one.
      */
     submission?: string;
-    /** The signed-in rewards member, from the verified session cookie (D47). Never from the form. */
+    /** The signed-in member, from the verified session cookie (D47). Never from the form. */
     memberId?: number | null;
     /** The customer's IP, passed to the payment provider (Clover asks for it). */
     clientIp?: string;
@@ -630,7 +637,7 @@ export async function placeOrder(
     reward.option?.discountCents ?? 0,
   );
   const redeemedPoints = reward.option?.pointsRequired ?? 0;
-  const earnPoints = reward.memberId === null ? 0 : pointsFor(priced.subtotalCents - priced.discountCents, ctx.rewards.config.pointsPerDollar);
+  const earnPoints = pointsToEarn(ctx, reward.memberId, priced.subtotalCents - priced.discountCents);
 
   const cartHash = hashToken(input.cartToken ?? "");
   const owner = bagOwner(cartHash);
@@ -999,7 +1006,7 @@ export async function reserveBasket(
     form: Record<string, unknown>;
     /** The verified nonce of the submitted form (A11, D42); see {@link placeOrder}. */
     submission?: string;
-    /** The signed-in rewards member (D47): a basket earns points once paid in full. */
+    /** The signed-in member (D47): the basket shows in their account, and earns points once paid in full while rewards are active. */
     memberId?: number | null;
     /** The customer's IP, passed to the payment provider. */
     clientIp?: string;
@@ -1044,8 +1051,8 @@ export async function reserveBasket(
   const pay = paymentPlan(grandTotalCents, ctx.deposit, payInFull);
   const mismatch = shownTotalMismatch(input.form, pay.chargeNowCents);
   if (mismatch) return { ok: false, error: mismatch };
-  const memberId = ctx.rewards.active && typeof input.memberId === "number" && Number.isSafeInteger(input.memberId) ? input.memberId : null;
-  const earnPoints = memberId === null ? 0 : pointsFor(basket.subtotalCents, ctx.rewards.config.pointsPerDollar);
+  const memberId = linkedMember(input.memberId);
+  const earnPoints = pointsToEarn(ctx, memberId, basket.subtotalCents);
   const key = idempotencyKey(
     "reservation",
     input.draft,

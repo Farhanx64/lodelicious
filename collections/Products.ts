@@ -4,6 +4,7 @@ import { isStaff, allow } from "../src/access/roles";
 import { centsComponents } from "../src/fields/money";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
 import { checkComponents, noteExplicitStock, pinLiveStock, showLiveStock } from "../src/hooks/product-stock";
+import { clearWishlistRows } from "../src/hooks/wishlist";
 import { slugField } from "../src/fields/slug";
 import { GIFT_BASKET_CATEGORY } from "../src/lib/catalog/gift-baskets";
 import { GIFT_TYPES, SPECIAL_CODES } from "../src/lib/gifts/types";
@@ -103,6 +104,7 @@ export const Products: CollectionConfig = {
         "_status",
       ]),
     ],
+    beforeDelete: [clearWishlistRows("product_id")],
     afterDelete: [auditDelete(["title", "priceCents", "channel", "_status"])],
   },
   fields: [

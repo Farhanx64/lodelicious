@@ -83,10 +83,15 @@ export const ACTION_LIMITS = {
   fountain: { limit: 5, windowMs: MINUTE },
   // Product reviews from customers (D69); each still waits for staff approval.
   review: { limit: 5, windowMs: MINUTE },
-  // Rewards members (D47). Sign-in also locks an account after repeated failures, whatever the address.
+  // Member accounts (D47). Sign-in also locks an account after repeated failures, whatever the address.
   memberSignIn: { limit: 10, windowMs: MINUTE },
   memberJoin: { limit: 5, windowMs: MINUTE },
   memberReset: { limit: 5, windowMs: MINUTE },
+  // A member's own details and password (D75).
+  memberProfile: { limit: 10, windowMs: MINUTE },
+  memberPassword: { limit: 5, windowMs: MINUTE },
+  // Saving to or removing from the wish list (D75).
+  wishlist: { limit: 30, windowMs: MINUTE },
 } as const satisfies Record<string, Rule>;
 
 export type LimitedAction = keyof typeof ACTION_LIMITS;

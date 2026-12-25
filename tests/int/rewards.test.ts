@@ -390,7 +390,8 @@ describe("staff and access", () => {
     expect(off.rewards.active).toBe(false);
     const placed = await order(member.id, { c: off });
     expect(placed).toMatchObject({ ok: true });
-    expect((await orderOf((placed as { number: string }).number)).rewards?.member ?? null).toBeNull();
+    // Still linked, so it shows in the account (D75), but it earns nothing.
+    expect((await orderOf((placed as { number: string }).number)).rewards).toMatchObject({ member: member.id, earnPoints: 0 });
     expect(await balanceOf(payload, member.id)).toBe(50);
   });
 });

@@ -71,12 +71,13 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const state = orderingState(ctx.provider, bag.taxApproved);
   const slots = availableSlots(ctx.pickup, new Date());
   const [member, looks, addOn] = await Promise.all([
-    ctx.rewards.active ? currentMember() : null,
+    currentMember(),
     bagLineLooks(payload, bag.payable.map((l) => l.productId)),
     // Only offered while the customer can actually pay here.
     state.open ? suggestAddOn(payload, bag) : null,
   ]);
-  const affordable = member ? affordableOptions(ctx.rewards.config.options, member.pointsBalance, bag.subtotalCents) : [];
+  // Points only while the rewards program is active; the account itself doesn't depend on it (D75).
+  const affordable = member && ctx.rewards.active ? affordableOptions(ctx.rewards.config.options, member.pointsBalance, bag.subtotalCents) : [];
   // Sales tax follows the ship-to state (D65). A shipped bag is worked out for every state in "Tax by
   // ship-to state" and for "no sales tax"; the page shows the one for the state chosen in the address.
   // Pickup is the one version it always was. The server recomputes it from the submitted address.
@@ -86,7 +87,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const totalCents = first.totalCents;
   const rewardOptions = first.rewards.map((o) => ({ id: o.id, label: o.label, labels: byKey((v) => v.rewards.find((r) => r.id === o.id)?.label ?? o.label) }));
   const payLabel = (cents: number) => (ctx.provider?.test ? `Place test order · ${formatCents(cents)}` : `Pay ${formatCents(cents)}`);
-  const earn = member ? pointsFor(bag.subtotalCents, ctx.rewards.config.pointsPerDollar) : 0;
+  const earn = member && ctx.rewards.active ? pointsFor(bag.subtotalCents, ctx.rewards.config.pointsPerDollar) : 0;
   const returnPath = method === "ship" ? "/checkout?method=ship" : "/checkout";
 
   const summary = (
@@ -211,7 +212,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         >
           <SubmissionField kind="order" />
           <FulfillmentChoice path="/checkout" method={method} shipping={shipping} liveShipping={liveShipping} />
-          <ContactFields prefix="checkout" defaults={member ? { name: member.name, email: member.email, phone: member.phone } : undefined} />
+          <ContactFields prefix="checkout" member={member} signInNext={ctx.rewards.active ? undefined : returnPath} />
           {method === "ship" ? (
             <ShippingAddressFields prefix="checkout" liveQuote contentsKey={bag.payable.map((l) => `${l.unitId}:${l.quantity}`).join(",")} />
           ) : (

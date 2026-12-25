@@ -48,7 +48,7 @@ export async function submitOrder(_prev: FormState, form: FormData): Promise<For
   if (!submission) return failedWith(EXPIRED_FORM, form);
   const { payload, ctx } = await checkoutPayload();
   // The member comes from the signed session cookie only, never from the form (D47).
-  const member = ctx.rewards.active ? await currentMember() : null;
+  const member = await currentMember();
   const result = await placeOrder(payload, { cartToken: await bagToken(), form: Object.fromEntries(form), submission, memberId: member?.id ?? null, clientIp: await requestIp() }, ctx);
   if (!result.ok) return failedWith(result.error, form);
   revalidatePath("/", "layout");

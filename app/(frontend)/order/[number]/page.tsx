@@ -19,7 +19,7 @@ type OrderLine = { unitId: string; title: string; option: string | null; quantit
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ t?: string | string[] }> }) {
   const [{ number }, { t }] = await Promise.all([params, searchParams]);
-  const [{ payload }, store] = await Promise.all([checkoutPayload(), getStoreSettings()]);
+  const [{ payload, ctx }, store] = await Promise.all([checkoutPayload(), getStoreSettings()]);
   const order = await findByToken(payload, "orders", number, singleParam(t));
   if (!order) notFound();
   const lines = order.lines as OrderLine[];
@@ -70,7 +70,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         taxLabel={order.totals.taxLabel}
         shipping={{ method: shipTo ? "ship" : "pickup", cents: order.totals.shippingCents ?? 0 }}
       />
-      {order.rewards?.member && (order.rewards.earnPoints ?? 0) > 0 && (
+      {ctx.rewards.active && order.rewards?.member && (order.rewards.earnPoints ?? 0) > 0 && (
         <p className="mt-4 text-center">
           {order.paymentStatus === "paid" ? "You earned" : "You'll earn"} <strong>{formatPoints(order.rewards.earnPoints ?? 0)}</strong> on this order.{" "}
           <Link href="/account">See your points</Link>
