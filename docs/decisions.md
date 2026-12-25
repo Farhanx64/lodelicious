@@ -284,7 +284,8 @@ Tax comes from **Settings → Tax classes**: each class has a name, a rate in ba
 (625 = 6.25%) and an "approved" tick. Products may name a class; others use the default class in
 **Checkout & reservations**, which also names the class for basket packaging.
 
-- Tax is rounded half-up per line.
+- Tax is rounded half-up once per rate, on that rate's taxable subtotal (**corrected by D76**; it was
+  rounded per line until 2026-12-25).
 - The seed creates one class, Clover's 6.25% "Sales Tax", **approved**. On 2026-10-06 Lody confirmed
   it applies to all products; the Clover inventory export v2 lists all 105 items on the default
   Sales Tax with no per-item overrides. It is the default and packaging class.
@@ -1326,7 +1327,7 @@ The owner asked for a thinner promo banner with no arrows and no play/pause butt
 Once the bag has something in it, a slim bar is fixed to the bottom of every storefront page: the item count, the subtotal, a chevron and a **Checkout** button. The chevron (or anywhere on the count and subtotal) opens a receipt above the bar, on white "paper" with a scalloped top edge and dashed rules: "Your order", each line with its quantity, a small photo and its price, then Subtotal, **Estimated tax (6.25%)**, "Shipping or pickup chosen at checkout." and **View bag** / **Checkout**. In the site's pink tokens and fonts.
 
 - **Where it shows.** Every storefront page except the bag (`/cart`), checkout (`/checkout`) and reserve (`/reserve`), which already show the order and have their own sticky Pay button (D56). The admin has its own layout and never gets it. The rule is `showReceipt` in `src/lib/checkout/receipt.ts` (whole path segments, so `/cartoons` would still show it).
-- **Figures come from the server.** The storefront layout prices the bag with the same `priceBagForCheckout` the bag page uses, so subtotal and tax are `priceCart`'s, rounded per line from the owner's tax classes (D34). The tax label names the rate only when the taxed lines share one; otherwise it says "Estimated tax". Unapproved prices show "Price to be confirmed" and a line that can't be bought is flagged; then the bar's button goes to the bag, not checkout. An empty bag (no cookie, or no lines) costs one read and renders nothing.
+- **Figures come from the server.** The storefront layout prices the bag with the same `priceBagForCheckout` the bag page uses, so subtotal and tax are `priceCart`'s, from the owner's tax classes (D34, D76). The tax label names the rate only when the taxed lines share one; otherwise it says "Estimated tax". Unapproved prices show "Price to be confirmed" and a line that can't be bought is flagged; then the bar's button goes to the bag, not checkout. An empty bag (no cookie, or no lines) costs one read and renders nothing.
 - **Add to bag stays on the page.** Once the product page is interactive, its form sends `stay=1` and the action answers instead of redirecting to the bag; it already revalidates the layout, so the new bag arrives with the same response, no reload. The form fires `lodelicious:bag-added` and the bar slides up; "Added to your bag." appears beside the button. Without JavaScript the form still goes to the bag. Checkout's "+ Add to your order" is unchanged. There is no Quick add on product cards, and Build a Basket reserves a basket rather than adding it to the bag (D36), so neither fires the event today; anything that adds to the bag later only needs to dispatch it.
 - **Accessibility.** The toggle is a button with `aria-expanded` and `aria-controls`. While open, focus moves to the "Your order" heading and Tab stays inside the receipt; Escape, the chevron or a tap on the dimmed page closes it and focus returns to the toggle. A polite live region says "Bag updated: 2 items, subtotal $7.80." when the count changes (not on page load, and not on the excluded pages). Every control is at least 44 px. The bar's bottom padding includes `env(safe-area-inset-bottom)` for the iPhone home indicator.
 - **The page keeps clear of it.** While the bar shows, the body gets bottom padding the height the bar covers (measured, so the safe area and the desktop gap count) and the same scroll padding, so the footer is never hidden and a focused field scrolls above the bar (WCAG 2.4.11). The promo ticker is at the top of the page and the reviews controls scroll past, so neither is covered for good.
@@ -1875,6 +1876,8 @@ kept), cleaned and length-checked on the server (`src/lib/checkout/gift-card.ts`
 
 ## D74 — Basket reservations: Clover order lines that Clover accepts (2026-12-02)
 
+**Corrected by D76:** sending one line per item does not by itself make the totals equal.
+
 Every basket reservation since shipping went live failed to pay (SPR-1001 4 tries, SPR-1002 5,
 SPR-1003 1, then Venmo): Clover refused to create the order, so no card was ever charged. Found by
 sending Clover the same create-order call (no card, no pay; accepted test orders deleted):
@@ -1888,3 +1891,36 @@ sending Clover the same create-order call (no card, no pay; accepted test orders
 Fix: `basketCloverLines` sends one line per item plus "basket & packaging", each with its exact
 rate, so Clover's total equals ours to the cent; more than 24 lines fold the last ones together.
 The order-refusal log line now includes Clover's message.
+
+## D76 — Tax is rounded once per rate, as Clover does (2026-12-25)
+
+Corrects D34 (tax rounded per line) and D74 (one Clover line per item makes the totals equal).
+
+**What went wrong.** We rounded tax on each line and added the lines up. Clover appears to add up the
+taxable amounts, apply 6.25% and round once. For many bags and baskets that is a cent or two apart, and
+our own check then refuses to charge: "We couldn't total your order with the card processor." The
+check is right and stays; our total was the wrong one.
+
+**How sure we are.** This is a strong inference, not a captured Clover answer. Every online order since
+shipping launched fits it: taxable subtotals where both methods agree were paid ($31.40, $24.98, a
+$159.50 basket), and those where they differ failed ($35.15, $20.94, $18.74, $21.90, a $121.39
+basket). No log line with Clover's own total was seen, and the live API was not called for this change.
+How Clover rounds an order with two different rates is assumed (once per rate): the shop has only one.
+
+- **The rule** (`computeTax`, `src/lib/checkout/tax.ts`): for each distinct rate, add up its taxable
+  amounts (after any reward), multiply, round half-up once; then add the rates. Each line gets a share
+  in whole cents that adds up exactly: rounded down, then the leftover cents to the largest
+  remainders, ties to the earlier line. A one-line order is unchanged.
+- **One result everywhere.** Bag, receipt bar, checkout, ship-to variants, wallet amounts, rewards,
+  reservations and deposits already went through `computeTax`. `basketCloverLines` was the one place
+  that added up per-line tax itself; it now uses the same shares. Emails, the confirmation page and
+  the kitchen ticket read the stored totals.
+- **Large baskets.** Past 24 lines, the last ones fold into one line **per rate**. They used to fold into
+  a single line at the first one's rate, which would mis-tax a mix of rates or exempt items.
+- **Small lines.** A taxable line is sent to Clover with its rate even when its share of the tax is 0¢.
+- **Failed payments are logged.** A decline in the pay step logged nothing. Each failure now logs one
+  line with our record number and, for a decline, Clover's status, type and code. Never card data,
+  tokens, names, emails or phones. The total-mismatch line is unchanged.
+
+Saved orders, tax rates and tax settings are untouched; no migration. **After deploy:** the next paid
+order with several lines confirms the rule; a "differs from ours" line in the log would disprove it.

@@ -1,6 +1,10 @@
 /**
- * Sales tax from owner-set tax classes (D34). Rates are basis points (625 = 6.25%), tax is
- * rounded half-up per line, and nothing counts as approved until every class used is approved.
+ * Sales tax from owner-set tax classes (D34). Rates are basis points (625 = 6.25%), and
+ * nothing counts as approved until every class used is approved.
+ *
+ * Tax is rounded once per rate, not once per line (D76): Clover taxes the whole taxable subtotal and
+ * rounds once, and an order whose total differs from Clover's by even a cent is never charged. Always
+ * go through `computeTax`; adding up `taxFor` line by line brings the difference back.
  */
 import { assertCents, sumCents, type Cents } from "../money";
 
@@ -15,14 +19,36 @@ export type TaxResult = {
   perLine: Cents[];
 };
 
-export function taxFor(amountCents: Cents, taxClass: TaxClass | null): Cents {
+/** Tax on one amount, rounded half-up. For a whole order use `computeTax`, never a sum of these. */
+export function taxFor(amountCents: Cents, taxClass: Pick<TaxClass, "rateBasisPoints"> | null): Cents {
   assertCents(amountCents);
   if (!taxClass || amountCents <= 0) return 0;
   return Math.floor((amountCents * taxClass.rateBasisPoints + 5000) / 10000);
 }
 
+/**
+ * The tax on an order: for each distinct rate, that rate's taxable amounts are added up, taxed and
+ * rounded half-up once; the rates are then added together. `perLine` shares each rate's tax out in
+ * whole cents: every line gets its rounded-down tax, and the cents left over go to the lines with
+ * the largest remainders (ties to the earlier line), so the shares always add up to `taxCents`.
+ * Exempt lines and lines of zero or less get nothing. Integer arithmetic only.
+ */
 export function computeTax(lines: readonly TaxableLine[]): TaxResult {
-  const perLine = lines.map((l) => taxFor(l.amountCents, l.taxClass));
+  const perLine: Cents[] = lines.map(() => 0);
+  const byRate = new Map<number, number[]>();
+  lines.forEach((l, i) => {
+    assertCents(l.amountCents);
+    const rate = l.taxClass?.rateBasisPoints ?? 0;
+    if (rate > 0 && l.amountCents > 0) byRate.set(rate, [...(byRate.get(rate) ?? []), i]);
+  });
+  for (const [rateBasisPoints, indexes] of byRate) {
+    const raw = (i: number) => lines[i].amountCents * rateBasisPoints;
+    for (const i of indexes) perLine[i] = Math.floor(raw(i) / 10000);
+    const rateTax = taxFor(sumCents(indexes.map((i) => lines[i].amountCents)), { rateBasisPoints });
+    const left = rateTax - sumCents(indexes.map((i) => perLine[i]));
+    const byRemainder = [...indexes].sort((a, b) => (raw(b) % 10000) - (raw(a) % 10000) || a - b);
+    for (const i of byRemainder.slice(0, left)) perLine[i] += 1;
+  }
   return {
     taxCents: sumCents(perLine),
     approved: lines.every((l) => l.taxClass?.approved === true),

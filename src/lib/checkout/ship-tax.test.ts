@@ -148,17 +148,17 @@ describe("the pages' figures follow the same rule (incl. rewards and wallet amou
     const basket = {
       ok: true,
       subtotalCents: 3000,
-      taxCents: 187,
-      totalCents: 3187,
+      taxCents: 188,
+      totalCents: 3188,
       taxApproved: true,
       taxClasses: [SALES, SALES],
-      taxAmounts: [2500, 500],
+      taxAmounts: [2500, 500], // 3000 × 6.25% = 187.5 → 188, rounded once (D76)
     } as unknown as PricedBasket;
-    expect(retaxBasket(basket, taxBasisFor({ method: "ship", state: "MA" }, MA))).toMatchObject({ taxCents: 187, totalCents: 3187 });
-    expect(retaxBasket(basket, taxBasisFor({ method: "ship", state: "NY" }, MA))).toMatchObject({ taxCents: 187, totalCents: 3187 });
+    expect(retaxBasket(basket, taxBasisFor({ method: "ship", state: "MA" }, MA))).toMatchObject({ taxCents: 188, totalCents: 3188 });
+    expect(retaxBasket(basket, taxBasisFor({ method: "ship", state: "NY" }, MA))).toMatchObject({ taxCents: 188, totalCents: 3188 });
     const views = basketTaxViews(basket, { method: "ship", shippingCents: 1000, rules: MA, deposit: { chargeNowCents: 797 }, allowPayInFull: true });
-    expect(byView(views, (v) => v.wallet)).toEqual({ MA: { cents: 4187 }, none: { cents: 4187 } });
+    expect(byView(views, (v) => v.wallet)).toEqual({ MA: { cents: 4188 }, none: { cents: 4188 } });
     const pickup = basketTaxViews(basket, { method: "pickup", shippingCents: 0, rules: MA, deposit: { chargeNowCents: 797 }, allowPayInFull: true });
-    expect(pickup[0].wallet).toEqual({ cents: 797, byChoice: { field: "payment", cents: { deposit: 797, full: 3187 } } });
+    expect(pickup[0].wallet).toEqual({ cents: 797, byChoice: { field: "payment", cents: { deposit: 797, full: 3188 } } });
   });
 });

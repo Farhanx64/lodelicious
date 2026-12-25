@@ -63,7 +63,7 @@ import { nextSequence } from "./numbering";
 import { accessUrlToken, assemblyInstructions, formatNumber, hashToken, idempotencyKey, type BasketComponent } from "./order";
 import { formatSlot, isAvailableSlot, SHOP_TZ, type PickupSettings, type Slot } from "./pickup";
 import { providerTaxFor, shipTaxRulesFrom, taxBasisFor, taxLabelFor, type ShipTaxRule, type TaxBasis } from "./ship-tax";
-import { computeTax, resolveTaxClass, taxFor, type TaxClass } from "./tax";
+import { computeTax, resolveTaxClass, type TaxClass } from "./tax";
 import { retaxBasket } from "./tax-views";
 import { liveRaterFrom, shopFromAddress, type LiveRater } from "../shipping/live-rate";
 import { shippoSettingFrom } from "../shipping/shippo";
@@ -955,41 +955,52 @@ export async function priceBasket(
 
 type ChargeOrderLine = { description: string; amountCents: number; taxCents: number; taxName: string; taxRateBasisPoints?: number | null };
 
+/** Clover takes at most 25 items an order; one is kept for shipping. */
+const CLOVER_MAX_LINES = 24;
+
 /**
- * The basket as Clover order lines (2026-12-02): one line per item plus the basket and packaging,
- * exactly the lines our tax is worked out on. Clover taxes each line itself at the merchant's named
- * rate, so its total only matches ours to the cent when it sees the same lines; one line for the
- * whole basket came out a cent different, and its long description was refused outright.
- * Clover takes at most 25 items with shipping, so a very large basket folds its last lines together.
+ * The basket as Clover order lines (D74, D76): one line per item plus the basket and packaging, each
+ * at its own tax rate and with its share of the basket's tax. Clover works tax out itself, from the
+ * taxable subtotal of each rate, so what must match ours is the amount sent at each rate. A very
+ * large basket folds its last lines together, one folded line per rate, which keeps those subtotals.
  */
 export function basketCloverLines(basket: Pick<PricedBasket, "title" | "basketSizeIn" | "components" | "taxClasses" | "taxAmounts">): ChargeOrderLine[] {
-  const lines = basket.taxAmounts
+  const { perLine } = computeTax(basket.taxAmounts.map((amountCents, i) => ({ amountCents, taxClass: basket.taxClasses[i] ?? null })));
+  const lines: ChargeOrderLine[] = basket.taxAmounts
     .map((amountCents, i) => {
       const c = basket.components[i];
       const taxClass = basket.taxClasses[i] ?? null;
       return {
         description: c ? `${c.quantity} × ${c.name}` : `${basket.title} (${basket.basketSizeIn}"): basket & packaging`,
         amountCents,
-        taxCents: taxFor(amountCents, taxClass),
+        taxCents: perLine[i],
         taxName: "Sales Tax",
         ...(taxClass ? { taxRateBasisPoints: taxClass.rateBasisPoints } : {}),
       };
     })
     .filter((l) => l.amountCents > 0);
-  const MAX = 24;
-  if (lines.length <= MAX) return lines;
-  const head = lines.slice(0, MAX - 1);
-  const rest = lines.slice(MAX - 1);
-  return [
-    ...head,
-    {
-      description: `${rest.length} more basket items`,
-      amountCents: rest.reduce((n, l) => n + l.amountCents, 0),
-      taxCents: rest.reduce((n, l) => n + l.taxCents, 0),
-      taxName: "Sales Tax",
-      ...(rest[0].taxRateBasisPoints ? { taxRateBasisPoints: rest[0].taxRateBasisPoints } : {}),
-    },
-  ];
+  if (lines.length <= CLOVER_MAX_LINES) return lines;
+  // Keep as many lines as possible on their own, leaving room for one folded line per rate.
+  let keep = CLOVER_MAX_LINES - 1;
+  while (keep > 0 && keep + foldByRate(lines.slice(keep)).length > CLOVER_MAX_LINES) keep -= 1;
+  return [...lines.slice(0, keep), ...foldByRate(lines.slice(keep))];
+}
+
+/** Lines added together into one per tax rate, in the order the rates first appear. */
+function foldByRate(lines: readonly ChargeOrderLine[]): ChargeOrderLine[] {
+  const groups = new Map<number, ChargeOrderLine[]>();
+  for (const l of lines) groups.set(l.taxRateBasisPoints ?? 0, [...(groups.get(l.taxRateBasisPoints ?? 0) ?? []), l]);
+  return [...groups].map(([rate, group]) =>
+    group.length === 1
+      ? group[0]
+      : {
+          description: `${group.length} more basket items`,
+          amountCents: group.reduce((n, l) => n + l.amountCents, 0),
+          taxCents: group.reduce((n, l) => n + l.taxCents, 0),
+          taxName: "Sales Tax",
+          taxRateBasisPoints: rate,
+        },
+  );
 }
 
 export async function reserveBasket(
