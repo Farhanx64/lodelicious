@@ -1924,3 +1924,16 @@ How Clover rounds an order with two different rates is assumed (once per rate): 
 
 Saved orders, tax rates and tax settings are untouched; no migration. **After deploy:** the next paid
 order with several lines confirms the rule; a "differs from ours" line in the log would disprove it.
+
+## D78 — Emails: addresses without a name, and no late customer emails after an outage (2026-12-25)
+
+No customer or staff email was sent from 2026-11-14 to 2026-12-25. Every one was refused by Cloudflare:
+`Incorrect type for the 'name' field on 'EmailAddress'` (read from the live log). The D64 adapter sent an
+address without a name as `{ email }`; Cloudflare wants a name in the object form, or a plain string.
+- Addresses without a name now go as plain strings. The test binding refuses what the live one refuses.
+- **No late customer emails.** The retry job emails a customer only about a record changed in the last 72
+  hours, so turning email back on doesn't send weeks-old confirmations. Staff alerts have no limit.
+  Saving a record in the admin still sends what it owes: that is how staff send a late one on purpose.
+- The retry job now also finds a basket reservation whose "shipped" email failed (only orders before).
+- The job reported success all along, because failed emails are retried rather than failing the job.
+  Showing them to staff is left for later.
