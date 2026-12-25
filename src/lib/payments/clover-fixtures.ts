@@ -56,6 +56,50 @@ export function scriptedFetch(...answers: ({ status: number; body: unknown } | "
   return { fetch, calls };
 }
 
+type FakeItem = { amount: number; quantity: number; description: string; tax_rates?: { name: string; rate: number }[] };
+
+/**
+ * What Clover totals an order to, as far as we can tell from the live store's orders (D76): the
+ * amounts at each tax rate are added up, taxed and rounded half-up once. Written on its own, in
+ * Clover's rate units (6.25% = 625000), so it checks our tax code instead of repeating it.
+ */
+export function fakeCloverTotal(items: readonly FakeItem[]): number {
+  const byRate = new Map<number, number>();
+  let total = 0;
+  for (const i of items) {
+    const amount = i.amount * i.quantity;
+    total += amount;
+    for (const t of i.tax_rates ?? []) byRate.set(t.rate, (byRate.get(t.rate) ?? 0) + amount);
+  }
+  for (const [rate, amount] of byRate) total += Math.floor((amount * rate + 5_000_000) / 10_000_000);
+  return total;
+}
+
+/** A stand-in for Clover that totals each order itself, refuses what Clover refuses, and pays. */
+export function fakeClover() {
+  const calls: RecordedCall[] = [];
+  const orders = new Map<string, number>();
+  const refuse = (message: string) => ({ status: 400, json: async () => ({ error: { type: "invalid_request_error", message } }) });
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ url, method: init.method, headers: init.headers, body });
+    const paying = /\/v1\/orders\/([\w-]+)\/pay$/.exec(url);
+    if (paying) {
+      const total = orders.get(paying[1]);
+      if (total === undefined) return refuse("No such order");
+      const answer = body.amount !== undefined && body.amount < total ? partiallyPaidOrder(total, body.amount, paying[1]) : paidOrder(total, paying[1]);
+      return { status: 200, json: async () => answer };
+    }
+    const items = body.items as FakeItem[];
+    if (items.length > 25) return refuse("Too many items");
+    if (items.some((i) => i.description.length > 100)) return refuse("Description length exceeds maximum allowable value.");
+    const id = `ORDFAKE${String(orders.size + 1).padStart(4, "0")}`;
+    orders.set(id, fakeCloverTotal(items));
+    return { status: 200, json: async () => createdOrder(orders.get(id)!, id) };
+  };
+  return { fetch, calls, orders };
+}
+
 /**
  * The `detail` of the `paymentMethod` event Clover's Apple Pay button fires on `window` (D59),
  * shaped after the example on Clover's "Clover iframe features: Apple Pay" page (Clover spells it

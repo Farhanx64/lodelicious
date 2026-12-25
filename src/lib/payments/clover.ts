@@ -121,6 +121,16 @@ function cleanMessage(text: unknown): string {
   return str(text).replace(/(Bearer\s+)?[\w-]{24,}/g, "[redacted]").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
+/** Clover's error type or code for a log line: a plain word is kept, anything else is cleaned like a message, without long numbers. */
+function logCode(text: string): string {
+  return /^[a-z_]{1,60}$/i.test(text) ? text : cleanMessage(text).replace(/\d{6,}/g, "[redacted]").slice(0, 60);
+}
+
+/** One line per failed payment (D76): our record number and why. Never card data, tokens or customer details. */
+function logFailure(reference: string, why: string) {
+  console.error(`[payment] ${reference}: ${why}`);
+}
+
 export class CloverPaymentProvider implements PaymentProvider {
   readonly id = "clover";
   readonly test: boolean;
@@ -212,7 +222,9 @@ export class CloverPaymentProvider implements PaymentProvider {
           // (NO_TAX_APPLIED, D65), so Clover can't put its default tax back on.
           ...(untaxed
             ? { tax_rates: [{ name: CLOVER_NO_TAX_RATE, rate: 0 }] }
-            : l.taxCents > 0
+            : // By rate, not by the line's tax: a small taxable line can have a 0¢ share of the order's
+              // tax (D76), and Clover must still count its amount.
+              l.amountCents > 0 && ((l.taxRateBasisPoints ?? 0) > 0 || l.taxCents > 0)
               ? { tax_rates: [{ name: rateName, rate: cloverTaxRate(l.taxRateBasisPoints, l.amountCents, l.taxCents) }] }
               : {}),
         })),
@@ -232,10 +244,19 @@ export class CloverPaymentProvider implements PaymentProvider {
   }
 
   async charge(input: ChargeInput): Promise<ChargeResult> {
-    if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) return { status: "failed", reference: "", message: "Invalid amount" };
-    if (!input.source || !CARD_TOKEN.test(input.source)) return { status: "failed", reference: "", message: "Please enter your card details." };
+    if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
+      logFailure(input.reference, "the amount to charge is not valid; nothing was charged");
+      return { status: "failed", reference: "", message: "Invalid amount" };
+    }
+    if (!input.source || !CARD_TOKEN.test(input.source)) {
+      logFailure(input.reference, "no usable card token from the browser; nothing was charged");
+      return { status: "failed", reference: "", message: "Please enter your card details." };
+    }
     const o = input.order;
-    if (!o) return { status: "failed", reference: "", message: "Missing order details" };
+    if (!o) {
+      logFailure(input.reference, "no order details to send to Clover; nothing was charged");
+      return { status: "failed", reference: "", message: "Missing order details" };
+    }
 
     // 1. The order. Nothing has been charged yet, so any problem here is a plain failure.
     let order: CloverOrder;
@@ -249,6 +270,7 @@ export class CloverPaymentProvider implements PaymentProvider {
     }
     const orderId = str(order.id);
     if (!/^[\w-]{4,64}$/.test(orderId)) {
+      logFailure(input.reference, "Clover created an order without a usable id; nothing was charged");
       return { status: "failed", reference: "", message: "The card processor gave an unexpected answer. Nothing was charged — please try again." };
     }
     await input.onProviderOrder?.(orderId);
@@ -274,6 +296,7 @@ export class CloverPaymentProvider implements PaymentProvider {
       if (err.code === "order_already_paid") return { status: "paid", reference: orderId, providerOrderId: orderId };
       if (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 409 && err.status !== 429 && err.type !== "api_error" && err.type !== "rate_limit_error") {
         // A clear refusal: declined card, bad token, invalid request. Nothing was charged.
+        logFailure(input.reference, `Clover declined the payment (${err.status} ${logCode(err.type) || "no type"} ${logCode(err.code) || "no code"}); nothing was charged`);
         return { status: "failed", reference: orderId, providerOrderId: orderId, message: declineMessage(err) };
       }
       // Timeout, network, 5xx, rate limit: we don't know. Thrown so the record is kept "unknown".
@@ -285,6 +308,7 @@ export class CloverPaymentProvider implements PaymentProvider {
       return { status: "paid", reference: charge, providerOrderId: orderId };
     }
     // A 200 that doesn't say paid: the customer may or may not have been charged.
+    logFailure(input.reference, `Clover's answer to the payment didn't say paid (order status ${logCode(status) || "none"}); left unknown for staff to reconcile`);
     return { status: "unknown", reference: charge, providerOrderId: orderId, message: `Clover answered with order status "${status || "none"}"` };
   }
 

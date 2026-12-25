@@ -134,7 +134,7 @@ export type DiscountedTotals = {
 
 /**
  * Totals with a reward taken off before tax: each line's share of the discount comes off its taxable
- * amount, then tax is worked out per line as usual (D34). Whether a store reward lowers the taxable
+ * amount, then tax is worked out on what is left as usual (D34, D76). Whether a store reward lowers the taxable
  * amount is a tax question Lody's accountant should confirm (D47).
  */
 export function totalsWithDiscount(lines: readonly DiscountedLine[], discountCents: Cents): DiscountedTotals {
