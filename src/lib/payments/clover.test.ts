@@ -137,9 +137,36 @@ describe("a Clover charge: order, then pay", () => {
   });
 
   it("a declined card is failed with a plain message, never Clover's raw text", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { fetch } = scriptedFetch({ status: 200, body: createdOrder(2861) }, { status: 402, body: cardDeclined });
     const result = await new CloverPaymentProvider(config, { fetch }).charge(input({ amountCents: 2861 }));
     expect(result).toEqual({ status: "failed", reference: "ORD123ABC456", providerOrderId: "ORD123ABC456", message: "Your card was declined. Please try another card." });
+    // One line for staff: our number and Clover's status, type and code, nothing else (D76).
+    expect(spy.mock.calls).toEqual([["[payment] SP-1001: Clover declined the payment (402 card_error card_declined); nothing was charged"]]);
+  });
+
+  it("failure lines never carry card data, tokens or customer details, whatever Clover answers", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const noisy = { type: "card_error 4242424242424242", code: `x ${SECRET}`, message: "pat@example.test (508) 555-0100 Pat Customer" };
+    const { fetch } = scriptedFetch({ status: 200, body: createdOrder(2861) }, { status: 402, body: { error: noisy } });
+    expect(await new CloverPaymentProvider(config, { fetch }).charge(input({ amountCents: 2861 }))).toMatchObject({ status: "failed" });
+    // The total check keeps its own line.
+    const other = scriptedFetch({ status: 200, body: createdOrder(2862) });
+    await new CloverPaymentProvider(config, { fetch: other.fetch }).charge(input({ amountCents: 2861 }));
+    expect(spy).toHaveBeenCalledTimes(2);
+    const logged = spy.mock.calls.flat().join("\n");
+    expect(logged).toContain("SP-1001: Clover order total 2862 differs from ours 2861; not charging");
+    for (const secret of ["4242424242424242", SECRET, "clv_1TSTabcdefgh", "pat@example.test", "555-0100", "Pat Customer"]) expect(logged).not.toContain(secret);
+  });
+
+  it("a taxable line whose share of the tax is 0¢ still goes with its rate, so Clover counts it", async () => {
+    const { fetch, calls } = scriptedFetch({ status: 200, body: createdOrder(2861) }, { status: 200, body: paidOrder(2861) });
+    const base = input().order!;
+    const lines = [{ description: "1 × Sticker", amountCents: 5, taxCents: 0, taxName: "Sales Tax", taxRateBasisPoints: 625 }, { description: "1 × Exempt", amountCents: 500, taxCents: 0, taxName: "Exempt", taxRateBasisPoints: 0 }];
+    await new CloverPaymentProvider(config, { fetch }).charge(input({ amountCents: 2861, order: { ...base, lines } }));
+    const { items } = calls[0].body as { items: Record<string, unknown>[] };
+    expect(items[0].tax_rates).toEqual([{ name: "Sales Tax", rate: 625000 }]);
+    expect(items[1]).not.toHaveProperty("tax_rates");
   });
 
   it("no clear answer from the pay call is unknown: the customer may have been charged", async () => {

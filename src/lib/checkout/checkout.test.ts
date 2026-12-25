@@ -13,7 +13,7 @@ const MA: TaxClass = { id: "1", name: "Sales tax", rateBasisPoints: 625, approve
 const EXEMPT: TaxClass = { id: "2", name: "Food — exempt", rateBasisPoints: 0, approved: true };
 
 describe("tax (D34)", () => {
-  it("rounds half-up per line in basis points", () => {
+  it("rounds one amount half-up in basis points", () => {
     expect(taxFor(425, MA)).toBe(27); // 26.5625 → 27
     expect(taxFor(400, MA)).toBe(25);
     expect(taxFor(1000, { ...MA, rateBasisPoints: 625 })).toBe(63); // 62.5 → 63

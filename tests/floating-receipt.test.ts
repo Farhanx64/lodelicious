@@ -79,7 +79,7 @@ describe("receipt totals", () => {
     const receipt = receiptFromBag(bag, new Map([["8", { src: "/media/fudge-thumb.jpg", alt: "" }]]));
     expect(receipt.itemCount).toBe(3);
     expect(receipt.subtotalCents).toBe(2 * 425 + 1299); // 2149
-    // Rounded half-up per line: 850 × 6.25% = 53.125 → 53; 1299 × 6.25% = 81.1875 → 81.
+    // Rounded half-up once on the taxable subtotal (D76): 2149 × 6.25% = 134.3125 → 134.
     expect(receipt.taxCents).toBe(134);
     expect(receipt.taxLabel).toBe("Estimated tax (6.25%)");
     expect(receipt.lines.map((l) => [l.title, l.quantity, l.totalCents])).toEqual([

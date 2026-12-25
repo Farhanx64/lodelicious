@@ -134,8 +134,8 @@ export function priceCart(cart: readonly CartLine[], products: readonly Product[
 
 /**
  * The same bag taxed for where it goes (D65): pickup is the bag as priced; shipped, each line's
- * class is replaced by what the ship-to state charges, and the tax is worked out again, rounded per
- * line exactly as `priceCart` does. Prices, quantities and problems are unchanged.
+ * class is replaced by what the ship-to state charges, and the tax is worked out again
+ * exactly as `priceCart` does. Prices, quantities and problems are unchanged.
  */
 export function retaxCart(bag: PricedCart, basis: TaxBasis): PricedCart {
   if (basis.kind === "pickup") return bag;
