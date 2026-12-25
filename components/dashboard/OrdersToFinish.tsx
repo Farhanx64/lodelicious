@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { advanceOrder, undoOrder } from "@/app/(dashboard)/dashboard/actions";
 import type { FinishItem, FinishResult, UndoOffer } from "@/src/lib/dashboard/finish";
-import { CARRIERS, NOTE_MAX, parseShipDetails, waitingWords } from "@/src/lib/dashboard/finish-steps";
+import { CARRIERS, emailWarning, NOTE_MAX, parseShipDetails, waitingWords } from "@/src/lib/dashboard/finish-steps";
 import { formatCents } from "@/src/lib/money";
 
 const button = "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-base font-semibold disabled:cursor-wait disabled:opacity-60";
@@ -111,8 +111,9 @@ function Card({ item, canUpdate, busy, send }: { item: FinishItem; canUpdate: bo
   }, [asking]);
 
   // Emails, the shipping form and taking a balance are asked about first; the rest is one tap.
-  const asks = step !== null && (item.willEmail || step.kind === "ship" || (step.kind === "done" && item.balanceDueCents > 0));
+  const asks = step !== null && (item.emails.length > 0 || step.kind === "ship" || (step.kind === "done" && item.balanceDueCents > 0));
   const go = (extra: Record<string, unknown> = {}) => void send(() => advanceOrder({ collection: item.collection, id: item.id, from: item.status, version: item.version, ...extra }));
+  const warning = emailWarning(item.collection, item.emails);
   const name = <span className="sr-only">, {item.number}</span>;
 
   return (
@@ -150,8 +151,8 @@ function Card({ item, canUpdate, busy, send }: { item: FinishItem; canUpdate: bo
                 {step.label}
                 {name}
               </button>
-              {item.willEmail && <p className="mt-1 text-center text-sm text-ink-soft">Emails the customer. You&rsquo;ll be asked to confirm.</p>}
-              {item.alreadyEmailed && <p className="mt-1 text-center text-sm text-ink-soft">The customer already got this email. It won&rsquo;t be sent again.</p>}
+              {warning && <p className="mt-1 text-center text-sm text-ink-soft">{warning} You&rsquo;ll be asked to confirm.</p>}
+              {item.alreadyEmailed && <p className="mt-1 text-center text-sm text-ink-soft">The customer already got the {step.kind === "ship" ? "shipped" : "ready-for-pickup"} email. It won&rsquo;t be sent again.</p>}
             </>
           ) : (
             <div ref={panel} tabIndex={-1} role="group" aria-label={`${step.label}, ${item.number}`} className="rounded-xl border border-gold bg-ivory p-3 focus:outline-none">
@@ -159,18 +160,20 @@ function Card({ item, canUpdate, busy, send }: { item: FinishItem; canUpdate: bo
                 <ShipForm item={item} busy={busy} onSend={(details) => settled() && go({ ...details, confirmed: true })} onCancel={() => setAsking(false)} />
               ) : (
                 <>
-                  {step.kind === "done" ? (
+                  {warning && <p className="mb-3">{warning}</p>}
+                  <BalanceInEmail item={item} />
+                  {step.kind === "done" && item.balanceDueCents > 0 && (
                     <p className="mb-3">
                       <strong>Balance due {formatCents(item.balanceDueCents)}.</strong> Has it been paid? This doesn&rsquo;t record the payment: do that on the reservation.
                     </p>
-                  ) : (
+                  )}
+                  {item.emails.includes("customer_ready") && (
                     <>
-                      <p className="mb-3">This emails {item.customer} that {item.number} is ready for pickup.</p>
                       {item.balanceDueCents > 0 && <p className="mb-3 font-semibold">Balance due {formatCents(item.balanceDueCents)} at pickup.</p>}
                       {item.ship.note && <p className="mb-3 text-sm break-words whitespace-pre-line">Your note goes with it: {item.ship.note}</p>}
                     </>
                   )}
-                  <Choices busy={busy} yes={step.kind === "done" ? "Yes, all done" : "Yes, email the customer"} onYes={() => settled() && go({ confirmed: true })} onCancel={() => setAsking(false)} name={item.number} />
+                  <Choices busy={busy} yes={item.emails.length === 0 ? "Yes, all done" : step.kind === "done" ? "Yes, all done and email" : "Yes, email the customer"} onYes={() => settled() && go({ confirmed: true })} onCancel={() => setAsking(false)} name={item.number} />
                 </>
               )}
             </div>
@@ -178,6 +181,20 @@ function Card({ item, canUpdate, busy, send }: { item: FinishItem; canUpdate: bo
         </div>
       )}
     </li>
+  );
+}
+
+/** A late reservation confirmation states the balance as it is on the record now, so staff check it first. */
+function BalanceInEmail({ item }: { item: FinishItem }) {
+  if (item.balanceDueCents <= 0 || !item.emails.includes("customer")) return null;
+  return (
+    <p className="mb-3 rounded-lg border border-error bg-paper p-3">
+      <strong>The confirmation will say Balance due {formatCents(item.balanceDueCents)}.</strong> If that&rsquo;s wrong,{" "}
+      <Link href={item.href} className="underline">
+        correct the amounts on {item.number}
+      </Link>{" "}
+      first.
+    </p>
   );
 }
 
@@ -235,11 +252,15 @@ function ShipForm({ item, busy, onSend, onCancel }: { item: FinishItem; busy: bo
         </label>
         <textarea id={`${id}-note`} name="note" rows={2} maxLength={NOTE_MAX} defaultValue={item.ship.note} className={input} />
       </div>
-      <p className="text-sm">{item.willEmail ? `This emails ${item.customer} the tracking number${carrier === "other" ? ", if there is one," : ""} and your note.` : "The customer already got the shipped email, so changes here aren't emailed."}</p>
+      <p className="text-sm">
+        {emailWarning(item.collection, item.emails)}{" "}
+        {item.emails.includes("customer_shipped") ? "The shipped email has the tracking number and your note." : "They already got the shipped email, so changes here aren't emailed."}
+      </p>
+      <BalanceInEmail item={item} />
       <p role="alert" className="font-semibold text-error empty:hidden">
         {error}
       </p>
-      <Choices busy={busy} yes={item.willEmail ? "Mark shipped and email" : "Mark shipped, no email"} onCancel={onCancel} name={item.number} />
+      <Choices busy={busy} yes={item.emails.length ? "Mark shipped and email" : "Mark shipped, no email"} onCancel={onCancel} name={item.number} />
     </form>
   );
 }

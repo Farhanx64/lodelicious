@@ -16,7 +16,7 @@ import type { AuditLog, Order, Reservation, User } from "@/payload-types";
 import { can } from "../../access/roles";
 import { dueEmails, MARKER } from "../email/due";
 import { runBatch } from "../inventory/db";
-import { daysWaiting, FINISH_COLLECTIONS, FINISHED_STATUSES, nextStep, PAID_STATUSES, parseShipDetails, STATUS_FIELD, statusWords, TO_PACK_STATUSES, type FinishCollection, type Step } from "./finish-steps";
+import { CUSTOMER_EMAILS, daysWaiting, emailOutcome, FINISH_COLLECTIONS, FINISHED_STATUSES, nextStep, PAID_STATUSES, parseShipDetails, STATUS_FIELD, statusWords, TO_PACK_STATUSES, type CustomerEmail, type FinishCollection, type Step } from "./finish-steps";
 
 export const FINISH_LIMIT = 50;
 /** How long the dashboard offers to undo someone's last change. */
@@ -40,8 +40,8 @@ export type FinishItem = {
   note: string;
   balanceDueCents: number;
   step: Step | null;
-  /** This step sends the customer an email now (it hasn't gone out before). */
-  willEmail: boolean;
+  /** Every email this step sends the customer now, including a confirmation that never went out. */
+  emails: CustomerEmail[];
   /** This step's email already went out, so doing it again sends nothing. */
   alreadyEmailed: boolean;
   ship: { carrier: string; tracking: string; note: string };
@@ -66,12 +66,15 @@ function whatOf(collection: FinishCollection, doc: Doc): string {
 const noteOf = (collection: FinishCollection, doc: Doc): string =>
   collection === "orders" ? str((doc as Order).notes) : str(((doc as Reservation).basket as { requests?: string } | null)?.requests);
 
-/** Whether saving `doc` with this status sends its customer email: the same rule the email hook uses. */
-function emailState(collection: FinishCollection, doc: Doc, step: Pick<Step, "to" | "email">) {
-  if (!step.email) return { willEmail: false, alreadyEmailed: false };
-  const willEmail = dueEmails(collection, { ...(doc as object), [STATUS_FIELD[collection]]: step.to }).includes(step.email);
-  return { willEmail, alreadyEmailed: Boolean(doc.emails?.[MARKER[step.email]]) };
+/**
+ * Every email saving `doc` with this status would send its customer. The email hook decides from the
+ * saved record, so any save also sends a confirmation still owed, whatever the step is about.
+ */
+function customerEmailsFor(collection: FinishCollection, doc: Doc, status: string): CustomerEmail[] {
+  const due = dueEmails(collection, { ...(doc as object), [STATUS_FIELD[collection]]: status });
+  return CUSTOMER_EMAILS.filter((e) => due.includes(e));
 }
+const sentAt = (doc: Doc, email: CustomerEmail): string => doc.emails?.[MARKER[email]] ?? "";
 
 function toItem(collection: FinishCollection, doc: Doc, now: Date): FinishItem {
   const status = statusOf(collection, doc);
@@ -92,7 +95,8 @@ function toItem(collection: FinishCollection, doc: Doc, now: Date): FinishItem {
     note: TO_PACK_STATUSES.includes(status) ? noteOf(collection, doc) : "",
     balanceDueCents: collection === "reservations" ? Math.max(0, Number((doc as Reservation).balanceDueCents ?? 0)) : 0,
     step,
-    ...(step ? emailState(collection, doc, step) : { willEmail: false, alreadyEmailed: false }),
+    emails: step ? customerEmailsFor(collection, doc, step.to) : [],
+    alreadyEmailed: Boolean(step?.email && sentAt(doc, step.email)),
     ship: { carrier: str(doc.trackingCarrier), tracking: str(doc.trackingNumber), note: str(doc.customerMessage) },
     version: doc.updatedAt,
   };
@@ -191,7 +195,7 @@ async function save(payload: Payload, user: User, t: Target, data: Record<string
   }
 }
 
-/** Does the record's next step. Steps that email the customer need `confirmed`; shipping needs the form. */
+/** Does the record's next step. A save that would email the customer anything needs `confirmed`; shipping needs the form. */
 export async function advanceRecord(payload: Payload, user: User | null, raw: Record<string, unknown>, now = new Date()): Promise<FinishResult> {
   const opened = await open(payload, user, raw);
   if (!opened.ok) return opened;
@@ -206,16 +210,16 @@ export async function advanceRecord(payload: Payload, user: User | null, raw: Re
     if (!details.ok) return details;
     Object.assign(data, details.value);
   }
-  const email = emailState(target.collection, doc, step);
-  if (email.willEmail && raw.confirmed !== true) return { ok: false, error: "This emails the customer, so please confirm it first." };
+  const expected = customerEmailsFor(target.collection, doc, step.to);
+  if (expected.length && raw.confirmed !== true) return { ok: false, error: "This emails the customer, so please confirm it first." };
 
   if (!(await claim(payload, target, now))) return { ok: false, error: STALE };
   const saved = await save(payload, opened.user, target, data);
   if (!saved) return { ok: false, error: FAILED };
-  const done = `${doc.number}: ${statusWords(step.to)}.`;
-  if (!email.willEmail) return { ok: true, message: `${done} No email was sent.` };
-  const sent = Boolean(saved.emails?.[MARKER[step.email!]]);
-  return { ok: true, message: sent ? `${done} The customer was emailed.` : `${done} The email to the customer didn't go out. Open the order to check, or call them.` };
+  // What happened, from the markers: the ones set by this save, and the ones still empty.
+  const sent = CUSTOMER_EMAILS.filter((e) => !sentAt(doc, e) && sentAt(saved, e));
+  const missed = expected.filter((e) => !sentAt(saved, e));
+  return { ok: true, message: `${doc.number}: ${statusWords(step.to)}. ${emailOutcome(target.collection, sent, missed)}` };
 }
 
 // ---------------------------------------------------------------- undo
@@ -235,7 +239,7 @@ const latest = async (payload: Payload, where: Where) =>
 
 /**
  * This person's last status change, if it can be undone: it is a step the buttons make, nobody has
- * changed the status since, and going back wouldn't itself email the customer. Read from the audit
+ * changed the status since, and going back wouldn't itself send the customer anything. Read from the audit
  * log, so it survives a reload and nothing the browser sends decides what the status goes back to.
  */
 export async function undoOffer(payload: Payload, user: User | null, now = new Date()): Promise<UndoOffer | null> {
@@ -250,8 +254,7 @@ export async function undoOffer(payload: Payload, user: User | null, now = new D
   if (!doc || !isPaid(collection, doc) || statusOf(collection, doc) !== after) return null;
   const step = nextStep(before, ships(doc));
   if (step?.to !== after) return null;
-  const back = dueEmails(collection, { ...(doc as object), [STATUS_FIELD[collection]]: before });
-  if (back.includes("customer_ready") || back.includes("customer_shipped")) return null;
+  if (customerEmailsFor(collection, doc, before).length) return null;
   return {
     collection,
     id: Number(doc.id),
@@ -260,7 +263,8 @@ export async function undoOffer(payload: Payload, user: User | null, now = new D
     to: before,
     fromText: statusWords(after),
     toText: statusWords(before),
-    emailed: step.email !== null && Boolean(doc.emails?.[MARKER[step.email]]),
+    // Any customer email since that change (the audit entry is written just before the emails go).
+    emailed: CUSTOMER_EMAILS.some((e) => Date.parse(sentAt(doc, e)) >= Date.parse(mine.createdAt)),
     version: doc.updatedAt,
   };
 }

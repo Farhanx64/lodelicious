@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysWaiting, nextStep, parseShipDetails, waitingWords } from "./finish-steps";
+import { daysWaiting, emailOutcome, emailWarning, nextStep, parseShipDetails, waitingWords } from "./finish-steps";
 
 describe("the next step (D77)", () => {
   it.each([
@@ -59,5 +59,16 @@ describe("the Mark shipped form", () => {
     [{ carrier: "ups", tracking: "1Z999AA10123456784", note: "x".repeat(601) }, /600/],
   ])("refuses %j", (raw, error) => {
     expect(parseShipDetails(raw)).toEqual({ ok: false, error: expect.stringMatching(error) });
+  });
+});
+
+describe("what the card and the result say about emails", () => {
+  it("names every email", () => {
+    expect(emailWarning("orders", [])).toBe("");
+    expect(emailWarning("orders", ["customer"])).toBe("This sends the order confirmation they never got.");
+    expect(emailWarning("orders", ["customer_shipped"])).toBe("This sends the customer the shipped email.");
+    expect(emailWarning("reservations", ["customer", "customer_ready"])).toBe("This sends the customer the ready-for-pickup email. It also sends the reservation confirmation they never got.");
+    expect(emailOutcome("orders", [], [])).toBe("No email was sent.");
+    expect(emailOutcome("orders", ["customer"], ["customer_shipped"])).toBe("Sent to the customer: the order confirmation. Not sent: the shipped email. Open the record to check, or call them.");
   });
 });

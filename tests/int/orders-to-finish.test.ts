@@ -29,10 +29,11 @@ const PASSWORD = "test-password-123";
 const SHIP_TO = { method: "ship", shippingCents: 895, shipTo: { name: "Pat", line1: "9 Ocean Ave", city: "Albany", state: "NY", zip: "12207" } };
 const TRACKING = { carrier: "usps", tracking: "9400 1000 0000 0000 0000 00", note: "Thank you!", confirmed: true };
 
-type Spec = { ship?: boolean; test?: boolean; note?: string; pay?: string; balance?: number; at?: string };
+type Spec = { owed?: boolean; ship?: boolean; test?: boolean; note?: string; pay?: string; balance?: number; at?: string };
 
 async function make(collection: FinishCollection, status: string, spec: Spec = {}): Promise<Order | Reservation> {
   const n = ++seq;
+  down = spec.owed ?? false; // the confirmation goes out on create, unless email is down
   const orders = collection === "orders";
   const doc = await payload.create({
     collection,
@@ -65,6 +66,7 @@ async function make(collection: FinishCollection, status: string, spec: Spec = {
     } as never,
     overrideAccess: true,
   });
+  down = false;
   mail.length = 0; // the confirmation emails
   return doc as Order | Reservation;
 }
@@ -147,7 +149,7 @@ describe("what is listed", () => {
       note: "No nuts please",
       days: 0,
       test: false,
-      willEmail: false,
+      emails: [],
     });
     const basket = await make("reservations", "ready", { pay: "deposit_paid", balance: 7500, note: "Blue bow" });
     expect(await item("reservations", basket.id)).toMatchObject({ what: "Sweet basket — Small", where: "Pickup: Tuesday, October 6, 11:00 AM–12:00 PM", balanceDueCents: 7500, note: "" });
@@ -168,10 +170,10 @@ describe("each step, through the same hooks as the admin", () => {
     expect(await statusOf(collection, id)).toBe("preparing");
     expect(mail).toHaveLength(0);
 
-    expect((await item(collection, id)).willEmail).toBe(true);
+    expect((await item(collection, id)).emails).toEqual(["customer_ready"]);
     expect(await step(collection, id)).toMatchObject({ ok: false, error: expect.stringMatching(/confirm/) });
     expect(await statusOf(collection, id)).toBe("preparing");
-    expect(await step(collection, id, { confirmed: true })).toMatchObject({ ok: true, message: expect.stringContaining("The customer was emailed") });
+    expect(await step(collection, id, { confirmed: true })).toMatchObject({ ok: true, message: expect.stringContaining("Sent to the customer: the ready-for-pickup email.") });
     expect(await statusOf(collection, id)).toBe("ready");
     expect(mail).toHaveLength(1);
     expect(mail[0].subject).toMatch(/ready/i);
@@ -215,7 +217,7 @@ describe("each step, through the same hooks as the admin", () => {
   it("says so when the email could not be sent", async () => {
     const { id } = await make("orders", "preparing");
     down = true;
-    expect(await step("orders", id, { confirmed: true })).toMatchObject({ ok: true, message: expect.stringContaining("didn't go out") });
+    expect(await step("orders", id, { confirmed: true })).toMatchObject({ ok: true, message: expect.stringContaining("Not sent: the ready-for-pickup email.") });
     expect(await statusOf("orders", id)).toBe("ready");
   });
 });
@@ -298,7 +300,7 @@ describe("undo", () => {
     expect((await read(collection, id)).emails.readySentAt).toBe(sentAt);
     expect(await undoOffer(payload, owner)).toBeNull(); // an undo isn't itself undone
 
-    expect(await item(collection, id)).toMatchObject({ willEmail: false, alreadyEmailed: true });
+    expect(await item(collection, id)).toMatchObject({ emails: [], alreadyEmailed: true });
     expect(await step(collection, id)).toMatchObject({ ok: true, message: expect.stringContaining("No email was sent") });
     expect(mail).toHaveLength(1);
   });
@@ -350,6 +352,57 @@ describe("undo", () => {
     down = false;
     expect(await statusOf("orders", id)).toBe("completed");
     expect(await undoOffer(payload, owner)).toBeNull();
+    expect(mail).toHaveLength(0);
+  });
+});
+
+describe.each([
+  ["orders", "order confirmation", /order .* confirmed/i],
+  ["reservations", "reservation confirmation", /reserv/i],
+] as const)("a confirmation that never went out: %s", (collection, name, subject) => {
+  const toCustomer = (doc: Order | Reservation) => mail.filter((m) => m.to === doc.customer.email).map((m) => m.subject);
+  const marker = async (id: number) => (await read(collection, id)).emails;
+
+  it.each([
+    ["staff_review", false, "preparing", []],
+    ["preparing", false, "ready", ["customer_ready"]],
+    ["ready", false, "completed", []],
+    ["shipped", true, "completed", []],
+    ["preparing", true, "shipped", ["customer_shipped"]],
+  ] as const)("%s (ships: %s) to %s: warns, needs a confirm, and names every email sent", async (from, ship, to, also) => {
+    // A record already ready or shipped may owe that email as well; give it its marker, as if it had gone out.
+    const doc = await make(collection, from, { ship, owed: true });
+    if (from === "ready" || from === "shipped") await payload.db.updateOne({ collection, id: doc.id, data: { emails: { [from === "ready" ? "readySentAt" : "shippedSentAt"]: new Date().toISOString() } }, req: undefined as never });
+    expect((await marker(doc.id)).confirmationSentAt ?? null).toBeNull();
+    expect((await item(collection, doc.id)).emails).toEqual(["customer", ...also]);
+
+    const form = to === "shipped" ? { ...TRACKING, confirmed: undefined } : {};
+    expect(await step(collection, doc.id, form)).toMatchObject({ ok: false, error: expect.stringMatching(/confirm/) });
+    expect(await statusOf(collection, doc.id)).toBe(from);
+    expect(mail).toHaveLength(0);
+
+    const result = await step(collection, doc.id, { ...form, confirmed: true });
+    expect(result).toMatchObject({ ok: true, message: expect.stringContaining(`Sent to the customer: the ${name}`) });
+    if (also.length) expect(result).toMatchObject({ message: expect.stringMatching(/ and the (ready-for-pickup|shipped) email\.$/) });
+    expect(await statusOf(collection, doc.id)).toBe(to);
+    expect(toCustomer(doc)).toHaveLength(1 + also.length);
+    expect(toCustomer(doc)[0]).toMatch(subject);
+    expect((await marker(doc.id)).confirmationSentAt).toBeTruthy();
+    // It went out with this change, so undo says it can't be taken back.
+    expect(await undoOffer(payload, owner)).toMatchObject({ id: doc.id, emailed: true });
+  });
+
+  it("says what was not sent, and undo is not offered while a save would send it", async () => {
+    const doc = await make(collection, "staff_review", { owed: true });
+    down = true;
+    expect(await step(collection, doc.id, { confirmed: true })).toMatchObject({ ok: true, message: expect.stringContaining(`Not sent: the ${name}.`) });
+    down = false;
+    expect(await statusOf(collection, doc.id)).toBe("preparing");
+    const now = await item(collection, doc.id);
+    expect(now.emails).toEqual(["customer", "customer_ready"]);
+    expect(await undoOffer(payload, owner)).toBeNull();
+    expect(await undoLast(payload, owner, click(now))).toMatchObject({ ok: false });
+    expect(await statusOf(collection, doc.id)).toBe("preparing");
     expect(mail).toHaveLength(0);
   });
 });

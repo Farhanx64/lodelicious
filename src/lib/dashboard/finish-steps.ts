@@ -15,13 +15,37 @@ export const FINISHED_STATUSES = ["completed", "canceled"];
 /** Paid and still in the shop's hands. A paid record should never stay "awaiting payment", but if one does it needs a look too. */
 export const TO_PACK_STATUSES = ["awaiting_payment", "staff_review", "confirmed", "preparing"];
 
+/** The emails a customer can get from a save (the email code's own kinds, D44, D64). Staff alerts are not listed. */
+export const CUSTOMER_EMAILS = ["customer", "customer_ready", "customer_shipped"] as const;
+export type CustomerEmail = (typeof CUSTOMER_EMAILS)[number];
+
+export function emailName(collection: FinishCollection, email: CustomerEmail): string {
+  if (email === "customer") return collection === "orders" ? "order confirmation" : "reservation confirmation";
+  return email === "customer_ready" ? "ready-for-pickup email" : "shipped email";
+}
+
+/** What tapping the button sends, in words. A confirmation is only ever owed because it failed to go out before. */
+export function emailWarning(collection: FinishCollection, emails: readonly CustomerEmail[]): string {
+  const step = emails.find((e) => e !== "customer");
+  const confirmation = emails.includes("customer") ? `sends the ${emailName(collection, "customer")} they never got.` : "";
+  if (!step) return confirmation && `This ${confirmation}`;
+  return `This sends the customer the ${emailName(collection, step)}.${confirmation && ` It also ${confirmation}`}`;
+}
+
+/** What the save did send, and what it should have sent but didn't. */
+export function emailOutcome(collection: FinishCollection, sent: readonly CustomerEmail[], missed: readonly CustomerEmail[]): string {
+  const names = (list: readonly CustomerEmail[]) => list.map((e) => `the ${emailName(collection, e)}`).join(" and ");
+  if (!sent.length && !missed.length) return "No email was sent.";
+  return [sent.length ? `Sent to the customer: ${names(sent)}.` : "", missed.length ? `Not sent: ${names(missed)}. Open the record to check, or call them.` : ""].filter(Boolean).join(" ");
+}
+
 export type StepKind = "start" | "ready" | "ship" | "done";
 export type Step = {
   kind: StepKind;
   to: "preparing" | "ready" | "shipped" | "completed";
   label: string;
   /** The email this status sends the customer the first time (D64). */
-  email: "customer_ready" | "customer_shipped" | null;
+  email: Exclude<CustomerEmail, "customer"> | null;
 };
 
 const START: Step = { kind: "start", to: "preparing", label: "Looks good, start preparing", email: null };
