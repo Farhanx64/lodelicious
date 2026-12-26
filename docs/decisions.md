@@ -1924,3 +1924,45 @@ How Clover rounds an order with two different rates is assumed (once per rate): 
 
 Saved orders, tax rates and tax settings are untouched; no migration. **After deploy:** the next paid
 order with several lines confirms the rule; a "differs from ours" line in the log would disprove it.
+
+## D77 — "Orders to finish" on the staff dashboard (2026-12-25)
+
+Changing a status meant opening the record in the admin and finding the field, mostly on a phone, and
+"To pack" ignored Build a Basket reservations. `/dashboard` now starts with every paid, unfinished order
+and reservation, oldest first, each with one button for its next step.
+
+- **Listed:** orders that are `paid` and reservations that are `deposit_paid` or `paid_in_full`, unless
+  completed or canceled (refunded is a payment status, so it is already out). At most 50 in all, with
+  links to the full admin lists when there are more. Test orders are listed and labelled TEST.
+- **Steps** (`src/lib/dashboard/finish-steps.ts`) use the statuses that exist; none were added:
+  - Needs staff review (or paid but still "awaiting payment") → "Looks good, start preparing" → Preparing.
+    The customer's note shows on the card until it is packed.
+  - Confirmed or Preparing → "Ready for pickup", or "Mark shipped" (carrier, tracking number, optional
+    note). A tracking number is needed except for "Other".
+  - Ready or Shipped → "Picked up / Delivered, all done" → Completed. No email of its own.
+- **Emails.** A step that emails the customer says so and needs a second tap, checked on the server too.
+  Which emails comes from the email code's own rule (`dueEmails`) applied to the record with its new
+  status, so a repeated step says the customer already has it.
+  - **Owed confirmations.** Any save also sends a confirmation that never went out, so "start preparing"
+    or "all done" can email the customer too. The card names every customer email the save would send,
+    any of them needs the second tap, and the result names what was sent or not, read from the markers.
+  - A late reservation confirmation states the balance on the record, so the confirm step warns
+    "Balance due $X" and links to the reservation to correct it first.
+- **Balance due** is shown on the card and asked about before "all done"; the button never records a payment.
+- **Same path as the admin.** Server actions read the signed-in person from the session, check the
+  "orders" permission, then `payload.update` as that person with access checks on, so the audit log,
+  emails, points, stock and Clover hooks all run. Without the permission the list has no buttons.
+- **Stale clicks and double taps.** The button carries the status and `updatedAt` the page showed. One
+  conditional UPDATE of `updated_at` lets exactly one click through before the save; Payload's update
+  can't be conditional. Any other edit since the page loaded also refuses the click. In the browser, a
+  tap within 0.6 s of a button appearing is ignored, so a double tap can't confirm an email.
+- **Undo** offers the person's own last status change for 24 hours, read from the audit log, so it
+  survives a reload and needs no new field. It is refused once anyone has changed the status since. The
+  audit log doesn't say where a change was made, so the same step made in the admin can be undone here
+  too. Email markers are never cleared: an email already sent isn't sent again. If going back would
+  itself send the customer any email, a confirmation included, Undo isn't offered.
+- **To pack** now counts both collections, of any age (it was orders from the last 30 days), without
+  test orders, and links to the section.
+
+**Known gap, not changed here:** the retry job (`src/lib/email/pending.ts`) looks for unsent "shipped"
+emails on orders only, so a reservation whose shipped email failed isn't retried by it.
