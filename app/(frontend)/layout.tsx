@@ -5,12 +5,16 @@ import "../globals.css";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { ReceiptBar } from "@/components/receipt/ReceiptBar";
+import { WishlistProvider } from "@/components/wishlist/Wishlist";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_URL, storeJsonLd } from "@/src/lib/seo";
 import { isPreviewEnv } from "@/src/lib/app-env";
 import { bagCount } from "@/src/lib/checkout/session";
 import { brandColor } from "@/src/lib/brand-color";
 import { getStoreSettings, isStaging } from "@/src/lib/store";
+import { savedProductIds } from "@/src/lib/wishlist/session";
+
+import { changeWishlist } from "./wishlist/actions";
 
 // Bundled OFL fonts (app/fonts/LICENSE.md): served from this site, no third-party requests,
 // and builds never depend on reaching Google Fonts.
@@ -58,6 +62,11 @@ export const dynamic = "force-dynamic";
 
 export default async function FrontendLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const store = await getStoreSettings();
+  // The hearts and their count are extras: a failed read must not take the page down with it.
+  const saved = await savedProductIds().catch((e: unknown) => {
+    console.error(`[wishlist] the list couldn't be read: ${(e as Error)?.message ?? "unknown error"}`);
+    return [];
+  });
   const staging = isStaging();
   const promo = store.promoEnabled ? { slides: (store.promoSlides ?? []).filter((s) => s.text?.trim()), seconds: store.promoSeconds } : null;
 
@@ -72,9 +81,11 @@ export default async function FrontendLayout({ children }: Readonly<{ children: 
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <SiteHeader staging={staging} promo={promo} storeName={store.name} tagline={store.tagline} bagCount={await bagCount()} />
+        <SiteHeader staging={staging} promo={promo} storeName={store.name} tagline={store.tagline} bagCount={await bagCount()} savedCount={saved.length} />
         <main id="main" tabIndex={-1} className="flex-1 py-10">
-          {children}
+          <WishlistProvider ids={saved} action={changeWishlist}>
+            {children}
+          </WishlistProvider>
         </main>
         <SiteFooter store={store} />
         <ReceiptBar />

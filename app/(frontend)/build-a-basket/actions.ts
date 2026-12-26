@@ -54,7 +54,7 @@ export async function submitReservation(_prev: ReserveState, form: FormData): Pr
   if (!draft) return failedWith("Your basket has expired. Please build it again.", form);
   const { payload, ctx } = await checkoutPayload();
   // The member comes from the signed session cookie only, never from the form (D47).
-  const member = ctx.rewards.active ? await currentMember() : null;
+  const member = await currentMember();
   const result = await reserveBasket(payload, { draft, form: Object.fromEntries(form), submission, memberId: member?.id ?? null, clientIp: await requestIp() }, ctx);
   if (!result.ok) return failedWith(result.error, form);
   await clearBasketDraft();
