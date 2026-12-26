@@ -14,7 +14,7 @@ import type { Order, Reservation } from "@/payload-types";
 import { accessUrlToken } from "@/src/lib/checkout/order";
 import { placeOrder, reserveBasket, type BasketDraft, type CheckoutContext } from "@/src/lib/checkout/service";
 import { newSubmission } from "@/src/lib/checkout/submission";
-import { sendPendingEmails } from "@/src/lib/email/pending";
+import { CUSTOMER_RETRY_MS, sendPendingEmails } from "@/src/lib/email/pending";
 import { sendDueEmails } from "@/src/lib/email/notify";
 import { HONEYPOT_FIELD } from "@/src/lib/inquiries/shared";
 import { submitInquiry } from "@/src/lib/inquiries/service";
@@ -410,6 +410,23 @@ describe("a failing transport", () => {
     sent.length = 0;
     expect(await sendPendingEmails(payload)).toEqual({ records: 0, sent: 0, failed: 0 });
     expect(sent).toHaveLength(0);
+  });
+
+  it("after a long outage, staff still get their alert but the customer isn't emailed late, until staff save the order (D78)", async () => {
+    transportDown = true;
+    const result = await order({ email: "late@example.test" });
+    if (!result.ok) throw new Error(result.error);
+    transportDown = false;
+    const later = new Date(Date.now() + CUSTOMER_RETRY_MS + 60_000);
+    await sendPendingEmails(payload, { now: later });
+    expect(to("late@example.test")).toHaveLength(0);
+    expect(sent.filter((m) => m.to === ALERTS && m.subject.includes(result.number))).toHaveLength(1);
+    const saved = await orderOf(result.number);
+    expect(saved.emails?.confirmationSentAt ?? null).toBeNull();
+    expect(saved.emails?.staffNotifiedAt).toBeTruthy();
+
+    await payload.update({ collection: "orders", id: saved.id, data: { staffNotes: "Send the receipt" }, user: w.owner, overrideAccess: false });
+    expect(to("late@example.test")).toHaveLength(1);
   });
 
   it("two runs at once send each email once", async () => {
