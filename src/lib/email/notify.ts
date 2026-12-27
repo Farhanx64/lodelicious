@@ -245,13 +245,14 @@ async function release(payload: Payload, collection: RecordKind, id: number | st
 
 /**
  * Send whatever this record owes. Safe to call at any time and as often as you like; never throws.
- * `doc` should be the record as saved (the hook passes it; the retry script reads it).
+ * `doc` should be the record as saved (the hook passes it; the retry script reads it). Kinds in `skip`
+ * are left unsent and unmarked.
  */
-export async function sendDueEmails(payload: Payload, collection: RecordKind, doc: AnyRecord, opts: { env?: EnvLike; now?: Date } = {}): Promise<SendReport> {
+export async function sendDueEmails(payload: Payload, collection: RecordKind, doc: AnyRecord, opts: { env?: EnvLike; now?: Date; skip?: readonly EmailKind[] } = {}): Promise<SendReport> {
   const report: SendReport = { sent: [], failed: [] };
   try {
     const env = opts.env ?? process.env;
-    const due = dueEmails(collection, doc);
+    const due = dueEmails(collection, doc).filter((kind) => !opts.skip?.includes(kind));
     if (!due.length) return report;
     const store = (await payload.findGlobal({ slug: "store-settings", depth: 0, overrideAccess: true })) as StoreSetting;
     const { from, replyTo } = senderFor(env, store);

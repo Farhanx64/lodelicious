@@ -45,17 +45,21 @@ export function consoleAdapter(env: EnvLike = process.env): EmailAdapter {
 
 // ---------------------------------------------------------------- Cloudflare Email Service (D64)
 
-/** An address as Cloudflare's structured `send()` takes it. */
-export type CloudflareAddress = { email: string; name?: string };
+/**
+ * An address as Cloudflare's structured `send()` takes it: the object form only with a name. The live
+ * service refuses `{ email }` alone ("Incorrect type for the 'name' field on 'EmailAddress'"), which
+ * stopped every email from 2026-11-14 to 2026-12-25 (D78). An address without a name goes as a plain string.
+ */
+export type CloudflareAddress = string | { email: string; name: string };
 
 /** The message `env.EMAIL.send()` takes (developers.cloudflare.com/email-service/api/send-emails/workers-api/). */
 export type CloudflareEmailMessage = {
-  to: string | CloudflareAddress | (string | CloudflareAddress)[];
-  from: string | CloudflareAddress;
+  to: CloudflareAddress | CloudflareAddress[];
+  from: CloudflareAddress;
   subject: string;
   html?: string;
   text?: string;
-  replyTo?: string | CloudflareAddress;
+  replyTo?: CloudflareAddress;
 };
 
 /** The `send_email` binding. Errors are thrown as `Error`s with a `code` such as E_SENDER_NOT_VERIFIED. */
@@ -63,14 +67,14 @@ export type CloudflareSendEmail = { send(message: CloudflareEmailMessage): Promi
 
 type AnyAddress = string | { address?: string; name?: string } | undefined | null;
 
-/** "Name <a@b.c>", "a@b.c" or Payload's `{ name, address }`, as `{ email, name }`; null when there is no address. */
+/** "Name <a@b.c>" or Payload's `{ name, address }` as `{ email, name }`, an address without a name as a string; null when there is no address. */
 export function toCloudflareAddress(value: AnyAddress): CloudflareAddress | null {
   if (!value) return null;
   if (typeof value !== "string") {
     const email = (value.address ?? "").trim();
     if (/[\r\n]/.test(email)) return null;
     const name = (value.name ?? "").replace(/[\r\n"<>]/g, "").trim();
-    return email ? (name ? { email, name } : { email }) : null;
+    return email ? (name ? { email, name } : email) : null;
   }
   if (/[\r\n]/.test(value)) return null;
   const v = value.trim();
@@ -78,9 +82,9 @@ export function toCloudflareAddress(value: AnyAddress): CloudflareAddress | null
   if (angle) {
     const name = angle[1].replace(/^\s*"|"\s*$/g, "").trim();
     const email = angle[2].trim();
-    return email ? (name ? { email, name } : { email }) : null;
+    return email ? (name ? { email, name } : email) : null;
   }
-  return v ? { email: v } : null;
+  return v || null;
 }
 
 const addressList = (to: SendEmailOptions["to"]): CloudflareAddress[] =>
@@ -137,11 +141,11 @@ async function bindingFromContext(): Promise<CloudflareSendEmail | undefined> {
 
 export function cloudflareAdapter(opts: { getBinding?: () => Promise<CloudflareSendEmail | undefined> } = {}): EmailAdapter<{ messageId: string }> {
   const getBinding = opts.getBinding ?? bindingFromContext;
-  const fallback = toCloudflareAddress(CLOUDFLARE_DEFAULT_FROM) as CloudflareAddress;
+  const fallback = toCloudflareAddress(CLOUDFLARE_DEFAULT_FROM) as { email: string; name: string };
   return () => ({
     name: "cloudflare",
     defaultFromAddress: fallback.email,
-    defaultFromName: fallback.name ?? "Lodelicious",
+    defaultFromName: fallback.name,
     sendEmail: async (message) => {
       const binding = await getBinding().catch(() => undefined);
       if (!binding || typeof binding.send !== "function") throw new Error(`the ${EMAIL_BINDING} send_email binding is not available here`);

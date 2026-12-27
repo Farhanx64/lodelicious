@@ -10,11 +10,19 @@ import { sendEmail } from "./send";
 
 const FROM = "Lodelicious <orders@shoplodelicious.com>";
 
+/** What the live service refuses (2026-12-25): an address object without a name. */
+function assertAddresses(m: CloudflareEmailMessage) {
+  for (const a of [m.to, m.from, m.replyTo].flat()) {
+    if (a !== undefined && typeof a !== "string" && typeof a.name !== "string") throw new TypeError("Incorrect type for the 'name' field on 'EmailAddress': the provided value is not of type 'string'.");
+  }
+}
+
 function fakeBinding(behaviour: "ok" | Error = "ok") {
   const calls: CloudflareEmailMessage[] = [];
   const binding: CloudflareSendEmail = {
     send: vi.fn(async (message: CloudflareEmailMessage) => {
       calls.push(message);
+      assertAddresses(message);
       if (behaviour !== "ok") throw behaviour;
       return { messageId: "msg-1" };
     }),
@@ -28,7 +36,9 @@ describe("toCloudflareAddress", () => {
   it("reads 'Name <address>', a bare address and Payload's { name, address }", () => {
     expect(toCloudflareAddress(FROM)).toEqual({ email: "orders@shoplodelicious.com", name: "Lodelicious" });
     expect(toCloudflareAddress('"Souset-Pink" <shop@example.test>')).toEqual({ email: "shop@example.test", name: "Souset-Pink" });
-    expect(toCloudflareAddress("pat@example.test")).toEqual({ email: "pat@example.test" });
+    expect(toCloudflareAddress("pat@example.test")).toBe("pat@example.test");
+    expect(toCloudflareAddress("<pat@example.test>")).toBe("pat@example.test");
+    expect(toCloudflareAddress({ address: "pat@example.test" })).toBe("pat@example.test");
     expect(toCloudflareAddress({ name: "Pat", address: "pat@example.test" })).toEqual({ email: "pat@example.test", name: "Pat" });
     expect(toCloudflareAddress("")).toBeNull();
     expect(toCloudflareAddress(undefined)).toBeNull();
@@ -44,9 +54,9 @@ describe("toCloudflareMessage", () => {
   it("maps Payload's message to the structured send() object with both html and text", () => {
     const message = toCloudflareMessage({ to: "pat@example.test", from: FROM, replyTo: "Lodeliciousorderss@gmail.com", subject: "Your order\r\nSP-1", text: "Hi", html: "<p>Hi</p>" }, FROM);
     expect(message).toEqual({
-      to: { email: "pat@example.test" },
+      to: "pat@example.test",
       from: { email: "orders@shoplodelicious.com", name: "Lodelicious" },
-      replyTo: { email: "Lodeliciousorderss@gmail.com" },
+      replyTo: "Lodeliciousorderss@gmail.com",
       subject: "Your order SP-1",
       text: "Hi",
       html: "<p>Hi</p>",
@@ -62,7 +72,7 @@ describe("toCloudflareMessage", () => {
   });
 
   it("keeps several recipients as a list and refuses none", () => {
-    expect(toCloudflareMessage({ to: ["a@example.test", { name: "B", address: "b@example.test" }], subject: "S", text: "x" }, FROM).to).toEqual([{ email: "a@example.test" }, { email: "b@example.test", name: "B" }]);
+    expect(toCloudflareMessage({ to: ["a@example.test", { name: "B", address: "b@example.test" }], subject: "S", text: "x" }, FROM).to).toEqual(["a@example.test", { email: "b@example.test", name: "B" }]);
     expect(() => toCloudflareMessage({ to: [], subject: "S", text: "x" }, FROM)).toThrow(/no recipient/);
   });
 
