@@ -6,13 +6,13 @@ import { getPayload } from "payload";
 
 import { AvailabilityNote, ProductCard } from "@/components/catalog/ProductCard";
 import { ProductImage } from "@/components/catalog/ProductImage";
-import { AddToBag, type BagOption } from "@/components/checkout/AddToBag";
+import { AddToBag } from "@/components/checkout/AddToBag";
 import { primaryButton } from "@/components/checkout/styles";
+import { WishlistButton } from "@/components/wishlist/Wishlist";
 import type { Category } from "@/payload-types";
+import { bagOptions } from "@/src/lib/catalog/bag-options";
 import { getProduct, listProducts } from "@/src/lib/catalog/queries";
-import { previewStockEnabled } from "@/src/lib/catalog/preview";
 import { PRICE_ON_REQUEST, priceLabel, sellableUnits, unitPriceLabel } from "@/src/lib/catalog/product";
-import { priceCart } from "@/src/lib/checkout/cart";
 import { contactHref, topicForProduct } from "@/src/lib/inquiries/shared";
 import { telHref } from "@/src/lib/phone";
 import { approvedReviews, reviewJsonLd } from "@/src/lib/reviews/product-reviews";
@@ -78,12 +78,7 @@ export default async function ProductPage({ params }: Props) {
   const faqs = productFaqs(product, [store.street, store.locality].filter(Boolean).join(", "));
   const images = publishableProductImages(product.images);
   const units = sellableUnits(product);
-  // Options that can go in the bag now (the bag re-checks everything at checkout).
-  const bagOptions: BagOption[] = priceCart(
-    units.map((u) => ({ unitId: u.id, quantity: 1 })),
-    [product],
-    { previewStock: previewStockEnabled(), taxClasses: [], defaultTaxClassId: null },
-  ).payable.map((l) => ({ unitId: l.unitId, label: l.optionLabel, priceCents: l.unitPriceCents }));
+  const buyable = bagOptions(product);
   const price = priceLabel(product);
   const dietary = [
     product.nutFree !== "unknown" ? NUT_FREE[product.nutFree] : null,
@@ -138,6 +133,7 @@ export default async function ProductPage({ params }: Props) {
             {product.priceApproved && price !== PRICE_ON_REQUEST ? <p className="text-2xl font-semibold">{price}</p> : <p>{price}</p>}
             <AvailabilityNote product={product} />
           </div>
+          <WishlistButton productId={product.id} title={product.title} look="page" />
 
           {product.shortDescription && <p className="mb-4 text-lg">{product.shortDescription}</p>}
           {product.description && product.description !== product.shortDescription && (
@@ -163,8 +159,8 @@ export default async function ProductPage({ params }: Props) {
             </section>
           )}
 
-          {bagOptions.length > 0 ? (
-            <AddToBag options={bagOptions} />
+          {buyable.length > 0 ? (
+            <AddToBag options={buyable} />
           ) : (
             <div className="mb-8 border-l-4 border-gold bg-paper p-4">
               <p>

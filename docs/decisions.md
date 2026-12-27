@@ -1892,6 +1892,49 @@ Fix: `basketCloverLines` sends one line per item plus "basket & packaging", each
 rate, so Clover's total equals ours to the cent; more than 24 lines fold the last ones together.
 The order-refusal log line now includes Clover's message.
 
+## D75 — Accounts without the rewards program, and the wishlist (2026-12-25)
+
+Requested by the repo owner: finish the wishlist and make member accounts usable on the live store.
+
+**Accounts no longer depend on rewards.** D47 opened accounts only while the rewards program was active, so
+the live site showed "coming soon". Now joining, signing in and out, resetting a password and `/account`
+always work. Everything about points still depends on `rewardsState().active`:
+- While it is off, no page mentions points, rewards, the program's name or its terms (`/rewards` answers
+  "not found"), the password reset email says the shop's name instead of the program's, joining asks for no
+  agreement (`termsAcceptedAt` stays empty) and posts no welcome points, and new orders and reservations store
+  0 points to earn. Checkout refuses a reward sent anyway. While it is active, D47 applies unchanged.
+- **If the program is approved later**, existing members simply start earning on new purchases. No welcome
+  points are given retroactively, and purchases made before it earn nothing. Those members never ticked the
+  program's terms; Lody should decide then whether they must before spending points.
+- Points already promised on a record while the program was on are still settled if it is later switched off
+  (D47: amounts are frozen at checkout). On live there are none.
+- Orders and basket reservations placed while signed in are always linked to the member (`rewards.member`),
+  from the signed session only, never by the email typed. `/account` lists both, including reservations with
+  only the deposit paid and what is still due. A completed shipped record says "Shipped", not "Picked up".
+- Members edit their own name and phone, and change their password with the current one. A change ends every
+  other session, and wrong tries count towards the sign-in pause. Email changes and closing an account stay
+  with the shop.
+- A new member's session version starts at a random number, not 0: SQLite can give a deleted member's id to the
+  next person who joins, and the old cookie would have opened the new account.
+- The join page links the privacy policy only once it is approved (D39). No new legal text.
+
+**Wishlist.** A heart on every product card and product page, a count in the header, and `/wishlist` with the
+price, availability, "Add to bag" (or "Choose an option" / "View product") and "Remove".
+- It saves products, not options. Guests: ids in an httpOnly cookie (`sp_wishlist`, 180 days, at most 100,
+  parsed strictly). Members: rows in `wishlist-items`, unique per member and product, at most 100.
+  Joining, signing in or resetting a password adds the guest list to the member's and clears the cookie. If both
+  together pass 100, the newest guest choices fit first and the rest are dropped.
+- The member comes only from the session, so a form can't name someone else's list. The collection is closed
+  to the API, staff included, and hidden from the admin.
+- Unpublished and hidden products are left out of the list and the count, and return if published again.
+  Prices and photos use the same approval rules as the cards (D41, D20).
+- Deleting a member or product removes its rows first; the links are nullable, so the database would only
+  empty them if that failed.
+- Ids go to the database as one JSON value: D1 allows 100 parameters per statement. Tested on emulated D1.
+- The hearts are forms, so they work without JavaScript. Saving uses the existing 30-per-minute limit binding.
+- Migration `20261225_075239_wishlist_items`: one new table, nothing else changed. Apply it before deploying.
+- **Open for Lody:** the privacy policy's cookie paragraph should mention the sign-in and wishlist cookies.
+
 ## D76 — Tax is rounded once per rate, as Clover does (2026-12-25)
 
 Corrects D34 (tax rounded per line) and D74 (one Clover line per item makes the totals equal).

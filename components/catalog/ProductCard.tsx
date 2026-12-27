@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { Product } from "@/payload-types";
 import { PRICE_ON_REQUEST, priceLabel, productAvailability } from "@/src/lib/catalog/product";
+import { WishlistButton } from "@/components/wishlist/Wishlist";
 import { publishableProductImages } from "@/src/lib/media";
 
 import { ProductImage } from "./ProductImage";
@@ -42,6 +43,7 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
         </div>
       </div>
+      <WishlistButton productId={product.id} title={product.title} look="card" />
     </li>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { forgotAction, joinAction, resetAction, signInAction } from "@/app/(frontend)/account/actions";
+import { detailsAction, forgotAction, joinAction, passwordAction, resetAction, signInAction } from "@/app/(frontend)/account/actions";
 import { ActionForm, useFormValues } from "@/components/checkout/ActionForm";
 import { field, label } from "@/components/checkout/styles";
 
@@ -18,6 +18,7 @@ function Input({
   maxLength,
   hint,
   keep = true,
+  start,
 }: {
   id: string;
   name: string;
@@ -29,6 +30,8 @@ function Input({
   hint?: string;
   /** Show the member's previous entry after an error. Never for passwords. */
   keep?: boolean;
+  /** What the field starts with; the member's last entry wins after an error. */
+  start?: string;
 }) {
   const values = useFormValues();
   return (
@@ -49,7 +52,7 @@ function Input({
         autoComplete={autoComplete}
         required={required}
         maxLength={maxLength}
-        defaultValue={keep ? values[name] : undefined}
+        defaultValue={keep ? (values[name] ?? start) : undefined}
         aria-describedby={hint ? `${id}-hint` : undefined}
         className={field}
       />
@@ -74,20 +77,23 @@ export function SignInForm({ next }: { next?: string }) {
   );
 }
 
-export function JoinForm({ next, programName }: { next?: string; programName: string }) {
+/** `programName`: the rewards program being joined, with its terms to agree to; null while there isn't one (D75). */
+export function JoinForm({ next, programName }: { next?: string; programName: string | null }) {
   return (
-    <ActionForm action={joinAction} submitLabel={`Join ${programName}`} pendingLabel="Creating your account…">
+    <ActionForm action={joinAction} submitLabel={programName ? `Join ${programName}` : "Create account"} pendingLabel="Creating your account…">
       <Next next={next} />
       <Input id="join-name" name="name" text="Name" autoComplete="name" maxLength={100} />
       <Input id="join-email" name="email" text="Email" type="email" autoComplete="email" maxLength={200} />
       <Input id="join-phone" name="phone" text="Phone" type="tel" autoComplete="tel" required={false} maxLength={30} hint="We fill it in at checkout for you." />
       <Input id="join-password" name="password" text="Password" type="password" autoComplete="new-password" maxLength={128} hint={PASSWORD_HINT} keep={false} />
-      <div className="mb-4 flex items-start gap-3">
-        <input id="join-agree" name="agree" type="checkbox" value="yes" required className="mt-1 size-5 shrink-0" />
-        <label htmlFor="join-agree">
-          I agree to the <Link href="/rewards#terms">{programName} terms</Link>.
-        </label>
-      </div>
+      {programName && (
+        <div className="mb-4 flex items-start gap-3">
+          <input id="join-agree" name="agree" type="checkbox" value="yes" required className="mt-1 size-5 shrink-0" />
+          <label htmlFor="join-agree">
+            I agree to the <Link href="/rewards#terms">{programName} terms</Link>.
+          </label>
+        </div>
+      )}
     </ActionForm>
   );
 }
@@ -105,6 +111,27 @@ export function ResetForm({ token }: { token: string }) {
     <ActionForm action={resetAction} submitLabel="Save new password" pendingLabel="Saving…">
       <input type="hidden" name="token" value={token} />
       <Input id="reset-password" name="password" text="New password" type="password" autoComplete="new-password" maxLength={128} hint={PASSWORD_HINT} keep={false} />
+    </ActionForm>
+  );
+}
+
+/** A member's own name and phone (D75). */
+export function DetailsForm({ name, phone }: { name: string; phone: string }) {
+  return (
+    <ActionForm action={detailsAction} submitLabel="Save details" pendingLabel="Saving…">
+      <Input id="details-name" name="name" text="Name" autoComplete="name" maxLength={100} start={name} />
+      <Input id="details-phone" name="phone" text="Phone" type="tel" autoComplete="tel" required={false} maxLength={30} hint="We fill it in at checkout for you." start={phone} />
+    </ActionForm>
+  );
+}
+
+export function PasswordForm({ email }: { email: string }) {
+  return (
+    <ActionForm action={passwordAction} submitLabel="Change password" pendingLabel="Saving…">
+      {/* Tells a password manager which account the new password belongs to. */}
+      <input type="text" name="username" autoComplete="username" defaultValue={email} readOnly hidden />
+      <Input id="password-current" name="current" text="Current password" type="password" autoComplete="current-password" maxLength={200} keep={false} />
+      <Input id="password-new" name="password" text="New password" type="password" autoComplete="new-password" maxLength={128} hint={PASSWORD_HINT} keep={false} />
     </ActionForm>
   );
 }

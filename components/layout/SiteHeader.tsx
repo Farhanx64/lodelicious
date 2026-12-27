@@ -78,6 +78,7 @@ export function SiteHeader({
   storeName,
   tagline,
   bagCount = 0,
+  savedCount = 0,
   promo,
 }: {
   staging: boolean;
@@ -85,19 +86,21 @@ export function SiteHeader({
   storeName: string;
   tagline?: string | null;
   bagCount?: number;
+  /** Products on this visitor's wish list (D75). */
+  savedCount?: number;
 }) {
   const icons = (
     <ul className="flex flex-wrap items-center gap-1">
       {ICONS.map((icon) => {
-        const isBag = icon.href === "/cart";
-        const label = isBag && bagCount > 0 ? `${icon.label}, ${bagCount} item${bagCount === 1 ? "" : "s"}` : icon.label;
+        const count = icon.href === "/cart" ? bagCount : icon.href === "/wishlist" ? savedCount : 0;
+        const label = count > 0 ? `${icon.label}, ${count} item${count === 1 ? "" : "s"}` : icon.label;
         return (
           <li key={icon.href}>
             <Link href={icon.href} aria-label={label} className="relative inline-flex size-11 items-center justify-center text-gold-text hover:text-nav">
               {icon.svg}
-              {isBag && bagCount > 0 && (
-                <span aria-hidden="true" data-bag-count className="absolute top-1 right-0 min-w-5 rounded-full bg-coastal-deep px-1 text-center text-[0.7rem] leading-5 text-paper">
-                  {bagCount}
+              {count > 0 && (
+                <span aria-hidden="true" data-bag-count={icon.href === "/cart" || undefined} data-saved-count={icon.href === "/wishlist" || undefined} className="absolute top-1 right-0 min-w-5 rounded-full bg-coastal-deep px-1 text-center text-[0.7rem] leading-5 text-paper">
+                  {count}
                 </span>
               )}
             </Link>

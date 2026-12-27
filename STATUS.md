@@ -12,6 +12,13 @@ WooCommerce build (commit 5c36c77, kept in history). SKU IQ replaced by an in-ho
 
 ## Where we left off
 
+**Wishlist and member accounts (D75, 2026-12-25, PR open, not deployed):**
+- Hearts on products and a real `/wishlist`, for guests (cookie) and members (database).
+- Accounts work while the rewards program is off: join, sign in, reset password, orders and reservations, own
+  details and password. Nothing about points shows or is posted until the owner approves the program.
+- Needs the migration `20261225_075239_wishlist_items` on D1 **before** the deploy.
+- Password reset emails go through the same email sending as everything else, so they need it working.
+
 **Search, round 2 (D69, 2026-11-22, PR open):**
 - New pages: 10 occasion and holiday pages (including Thanksgiving, Easter, Father's Day, Halloween and Hanukkah), 3 service-area pages (`/gifts/…`) and 5 category pages (`/shop/category/…`), all in the sitemap and the footer.
 - Product pages: unique descriptions, a short FAQ, "Pairs well with" and occasion links.

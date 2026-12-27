@@ -51,6 +51,23 @@ export async function listProducts(opts: { q?: string; category?: string; featur
   return (await applyInventoryView(payload, docs)).products;
 }
 
+/** Ids per query: D1 allows 100 parameters in one statement. */
+const ID_CHUNK = 50;
+
+/** The products with these ids that a visitor may see, in the order given (the wish list, D75). */
+export async function listProductsByIds(ids: readonly number[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  const payload = await getPayload({ config });
+  const byId = new Map<number, Product>();
+  for (let i = 0; i < ids.length; i += ID_CHUNK) {
+    const chunk = ids.slice(i, i + ID_CHUNK);
+    const { docs } = await payload.find({ collection: "products", where: { and: [visible, { id: { in: chunk } }] }, limit: chunk.length, depth: 2, ...PUBLIC });
+    for (const doc of docs) byId.set(doc.id, doc);
+  }
+  const found = ids.map((id) => byId.get(id)).filter((p): p is Product => p !== undefined);
+  return (await applyInventoryView(payload, found)).products;
+}
+
 export async function getProduct(slug: string): Promise<Product | null> {
   const payload = await getPayload({ config });
   const { docs } = await payload.find({

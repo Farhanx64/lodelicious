@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
-import { ComingSoon } from "@/components/ComingSoon";
 import { primaryButton, secondaryButton } from "@/components/checkout/styles";
 import { DraftNotice, EarnRate, RewardList, Terms } from "@/components/rewards/Program";
 import { formatPoints } from "@/src/lib/rewards/program";
@@ -9,24 +9,20 @@ import { currentMember, rewardsPayload } from "@/src/lib/rewards/session";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { program, state } = await rewardsPayload();
+  if (!state.active) return { robots: { index: false } };
   return {
-    title: state.active ? program.programName : "Rewards",
+    title: program.programName,
     // Only an approved program is for search engines.
-    robots: state.active && !state.draft ? undefined : { index: false },
+    robots: state.draft ? { index: false } : undefined,
   };
 }
 
 export default async function RewardsPage() {
   const ctx = await rewardsPayload();
   const { program, state } = ctx;
-  if (!state.active) {
-    return (
-      <ComingSoon title="Rewards">
-        <p>A rewards program for our regulars is coming soon.</p>
-      </ComingSoon>
-    );
-  }
-  const member = await currentMember(ctx);
+  // Nothing about rewards is said until the program is active (D75).
+  if (!state.active) notFound();
+  const member = await currentMember();
 
   return (
     <div className="mx-auto w-[min(100%-2rem,44rem)]">

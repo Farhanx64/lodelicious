@@ -1,22 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ComingSoon } from "@/components/ComingSoon";
 import { ForgotForm } from "@/components/rewards/MemberForms";
 import { RESET_SENT } from "@/src/lib/rewards/members";
-import { rewardsPayload } from "@/src/lib/rewards/session";
 
 export const metadata: Metadata = { title: "Reset your password", robots: { index: false } };
 
 export default async function ForgotPage({ searchParams }: { searchParams: Promise<{ sent?: string | string[] }> }) {
-  const { state } = await rewardsPayload();
-  if (!state.active) {
-    return (
-      <ComingSoon title="Your account">
-        <p>Customer accounts are coming soon.</p>
-      </ComingSoon>
-    );
-  }
   const sent = (await searchParams).sent === "1";
   return (
     <div className="mx-auto w-[min(100%-2rem,28rem)]">

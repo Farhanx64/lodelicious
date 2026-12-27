@@ -2,6 +2,7 @@ import type { CollectionBeforeChangeHook, CollectionConfig, FieldAccess } from "
 
 import { isOwner, isStaff, nobody, allow } from "../src/access/roles";
 import { auditCollection, auditDelete } from "../src/hooks/audit";
+import { clearWishlistRows } from "../src/hooks/wishlist";
 import { normaliseEmail } from "../src/lib/rewards/credentials";
 import { balanceOf } from "../src/lib/rewards/ledger";
 
@@ -24,8 +25,8 @@ const pinBalance: CollectionBeforeChangeHook = async ({ data, operation, origina
 };
 
 /**
- * Rewards members (D47): customers who made an account to earn and spend points. Separate from
- * staff `users`, and not a Payload auth collection, so a member can never reach the admin or the API.
+ * Members (D47, D75): customers who made an account, to see their orders, keep a wish list and, while
+ * the rewards program is active, earn and spend points. Separate from staff `users`, and not a Payload auth collection, so a member can never reach the admin or the API.
  * Members join on the storefront; staff can correct contact details or close an account here, and
  * change points under Rewards → Points adjustments.
  */
@@ -37,13 +38,14 @@ export const Members: CollectionConfig = {
     group: "Rewards",
     defaultColumns: ["name", "email", "phone", "pointsBalance", "status", "createdAt"],
     listSearchableFields: ["name", "email", "phone"],
-    description: "Rewards members. Points change only through Points adjustments and checkout, so every change has a record.",
+    description: "Customers with an account. Points change only through Points adjustments and checkout, so every change has a record.",
   },
   defaultSort: "-createdAt",
   access: { read: isStaff, create: nobody, update: allow("rewards"), delete: isOwner },
   hooks: {
     beforeChange: [pinBalance],
     afterChange: [auditCollection(["name", "email", "phone", "status"])],
+    beforeDelete: [clearWishlistRows("member_id")],
     afterDelete: [auditDelete(["name", "email", "status", "pointsBalance"])],
   },
   fields: [
@@ -73,7 +75,7 @@ export const Members: CollectionConfig = {
       ],
       admin: { position: "sidebar", description: "Closing signs the member out everywhere. Their points history is kept." },
     },
-    { name: "termsAcceptedAt", label: "Accepted the terms", type: "date", access: { update: () => false }, admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime" } } },
+    { name: "termsAcceptedAt", label: "Accepted the rewards terms", type: "date", access: { update: () => false }, admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime" } } },
     { name: "lastSignInAt", label: "Last signed in", type: "date", access: { update: () => false }, admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime" } } },
     { name: "passwordHash", type: "text", access: secret, admin: { hidden: true } },
     { name: "sessionVersion", type: "number", defaultValue: 0, access: secret, admin: { hidden: true } },

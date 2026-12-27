@@ -36,12 +36,13 @@ import { basketTaxViews, byView } from "@/src/lib/checkout/tax-views";
 import { formatCents } from "@/src/lib/money";
 import { orderingState } from "@/src/lib/payments";
 import { telHref } from "@/src/lib/phone";
+import { currentMember } from "@/src/lib/rewards/session";
 import { getStoreSettings } from "@/src/lib/store";
 
 export const metadata: Metadata = { title: "Reserve your basket", robots: { index: false } };
 
 export default async function ReservePage({ searchParams }: { searchParams: Promise<{ method?: string | string[] }> }) {
-  const [draft, { payload, ctx }, store, query] = await Promise.all([readBasketDraft(), checkoutPayload(), getStoreSettings(), searchParams]);
+  const [draft, { payload, ctx }, store, query, member] = await Promise.all([readBasketDraft(), checkoutPayload(), getStoreSettings(), searchParams, currentMember()]);
   const basket = draft ? await priceBasket(payload, draft, ctx) : null;
 
   if (!draft || !basket || !basket.ok) {
@@ -184,7 +185,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
         >
           <SubmissionField kind="reservation" />
           <FulfillmentChoice path="/reserve" method={method} shipping={basket.shipping} liveShipping={liveShipping} />
-          <ContactFields prefix="reserve" />
+          <ContactFields prefix="reserve" member={member} signInNext={method === "ship" ? "/reserve?method=ship" : "/reserve"} />
           {method === "ship" ? (
             <>
               <p className="mb-3 text-sm">We make your basket, then ship it. A shipped basket is paid in full now: {totalText}.</p>
